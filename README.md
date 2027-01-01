@@ -683,10 +683,11 @@ languages) covering at least:
   Knowledge + Mobile Mechanic Service manual (intake, estimate, QC,
   warranty, data privacy, board-level, software, safety), Settings with
   6 languages (Myanmar, English, Hindi, Chinese, Japanese, Korean),
-  graphics quality Auto/Low/Medium/High/Ultra (Ultra default on 8GB+
-  RAM, dynamic resolution + frame pacing for Snapdragon 680 / 8GB),
-  phone requirements (minimum Snapdragon 670 / RAM 6GB, recommended
-  Snapdragon 8 Gen 3 / RAM 12GB), Gold Coin penalty system (damage
+  graphics quality Auto/Low/Medium/High/Ultra (High default on
+  Snapdragon 680 / 8GB, Ultra selectable; DPR capped at 1.5, dynamic
+  resolution + frame pacing, 1024px shadows, particle caps 40/80/140/200),
+  phone requirements (minimum Snapdragon 665 / RAM 6GB, recommended /
+  maximum needed Snapdragon 680 / RAM 8GB), Gold Coin penalty system (damage
   compensation by phone-value tier; insufficient coins lock play for
   1 hour with Tutorial/Learning Mode only), privacy policy and
   data export/delete in Settings, certificate with the registered

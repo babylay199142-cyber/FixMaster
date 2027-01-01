@@ -6124,8 +6124,8 @@ app.get('/api/content-version', asyncHandler(async (req, res) => {
         title: 'Tutorial / Learning Mode' },
     ],
     phoneRequirements: {
-      minimum: { chipset: 'Snapdragon 670', ramGb: 6 },
-      recommended: { chipset: 'Snapdragon 8 Gen 3', ramGb: 12 },
+      minimum: { chipset: 'Snapdragon 665', ramGb: 6 },
+      recommended: { chipset: 'Snapdragon 680', ramGb: 8 },
     },
     economy: economyManifest(),
     coinPackages: coinPackages.map(publicCoinPackage),
