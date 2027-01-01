@@ -1,0 +1,36 @@
+# Render Blueprint — free tier. Main agent deploys this later; nothing here
+# contains secrets. DATABASE_URL is wired from the free Postgres database.
+services:
+  - type: web
+    name: phone-repair-game
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm install --omit=dev --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: phone-repair-game-db
+          property: connectionString
+      - key: ALLOWED_ORIGINS
+        value: "null"
+      - key: CONTENT_VERSION
+        value: 1.0.0
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GAME_VERSION
+        value: 1.0.0
+      - key: MANUAL_VERSION
+        value: 1.0.0
+
+databases:
+  - name: phone-repair-game-db
+    plan: free
+    region: singapore

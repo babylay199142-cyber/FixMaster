@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>FixMaster (ဖုန်းပြုပြင်ရေးဂိမ်း) — Admin Dashboard</title>
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8;
+          --accent:#f59e0b; --accent2:#38bdf8; --danger:#f87171; --ok:#4ade80; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+         background:var(--bg); color:var(--text); }
+  header { padding:14px 16px; background:#020617; display:flex;
+           justify-content:space-between; align-items:center; gap:10px;
+           position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; }
+  main { padding:14px; max-width:1100px; margin:0 auto; }
+  .card { background:var(--card); border-radius:12px; padding:14px;
+          margin-bottom:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
+          gap:10px; }
+  .stat { background:#0b1220; border-radius:10px; padding:12px; }
+  .stat b { font-size:22px; display:block; color:var(--accent); }
+  .stat span { color:var(--muted); font-size:13px; }
+  button { background:var(--accent); color:#111827; border:0; border-radius:8px;
+           padding:9px 14px; font-weight:700; cursor:pointer; }
+  button.secondary { background:#334155; color:var(--text); }
+  button.danger { background:var(--danger); color:#111827; }
+  button.small { padding:5px 9px; font-size:13px; }
+  input, select, textarea { width:100%; padding:10px; border-radius:8px;
+    border:1px solid #475569; background:#0b1220; color:var(--text);
+    margin:4px 0 10px; }
+  label { font-size:13px; color:var(--muted); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .row > * { flex:1; min-width:120px; }
+  .row > button { flex:0 0 auto; }
+  nav.tabs { display:flex; gap:6px; overflow-x:auto; padding:10px 14px 0;
+             max-width:1100px; margin:0 auto; }
+  nav.tabs button { background:#334155; color:var(--text); white-space:nowrap; }
+  nav.tabs button.active { background:var(--accent); color:#111827; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:7px 6px; border-bottom:1px solid #334155;
+           vertical-align:top; }
+  .muted { color:var(--muted); font-size:13px; }
+  .msg { padding:10px 12px; border-radius:8px; margin-bottom:12px; display:none; }
+  .msg.ok { background:#14532d; display:block; }
+  .msg.err { background:#7f1d1d; display:block; }
+  .hidden { display:none !important; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px;
+          background:#334155; font-size:12px; }
+  .pill.locked { background:#7f1d1d; }
+  .pill.disabled { background:#713f12; }
+  @media (max-width:640px) { th:nth-child(5), td:nth-child(5) { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛠 FixMaster <span class="muted">ဖုန်းပြုပြင်ရေးဂိမ်း</span> — Admin</h1>
+  <button id="logoutBtn" class="secondary small hidden">ထွက်မည်</button>
+</header>
+
+<main>
+  <div id="msg" class="msg"></div>
+
+  <section id="loginCard" class="card">
+    <h2>Admin ဝင်ရောက်ရန်</h2>
+    <p class="muted">ပိုင်ရှင်သာဝင်ရောက်နိုင်ပါသည်။ Player အကောင့်ဖြင့် ဝင်၍မရပါ။</p>
+    <label>Admin အမည်</label>
+    <input id="loginUser" autocomplete="username">
+    <label>စကားဝှက်</label>
+    <input id="loginPass" type="password" autocomplete="current-password">
+    <button id="loginBtn">ဝင်ရောက်မည်</button>
+  </section>
+
+  <div id="app" class="hidden">
+    <nav class="tabs" id="tabs">
+      <button data-tab="overview" class="active">အကျဉ်းချုပ်</button>
+      <button data-tab="players">ကစားသမားများ</button>
+      <button data-tab="shop">ဆိုင် (Shop)</button>
+      <button data-tab="economy">Gold Coin စနစ်</button>
+      <button data-tab="announce">ကြေညာချက်</button>
+      <button data-tab="coinsales">Gold Coin ရောင်းချမှု</button>
+      <button data-tab="security">လုံခြုံရေး</button>
+      <button data-tab="trade">Trade စောင့်ကြည့်မှု</button>
+      <button data-tab="social">Profile / Report / Reward</button>
+      <button data-tab="phones">ဖုန်း Model များ</button>
+      <button data-tab="certs">လက်မှတ်များ</button>
+      <button data-tab="audit">မှတ်တမ်း (Audit)</button>
+    </nav>
+
+    <section id="tab-overview" class="tab card">
+      <h2>အကျဉ်းချုပ်</h2>
+      <div class="grid" id="overviewGrid"></div>
+      <p><button class="secondary" onclick="loadOverview()">ပြန်လည်စစ်ဆေးမည်</button></p>
+    </section>
+
+    <section id="tab-players" class="tab card hidden">
+      <h2>ကစားသမားများ</h2>
+      <div class="row">
+        <input id="playerSearch" placeholder="အမည် / ဖုန်း / ID ရှာရန်">
+        <button onclick="loadPlayers()">ရှာမည်</button>
+      </div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>အမည်</th><th>ဖုန်း</th><th>အဆင့်/ကြယ်</th>
+        <th>Gold Coin</th><th>အခြေအနေ</th><th></th></tr></thead>
+        <tbody id="playersBody"></tbody>
+      </table></div>
+      <div id="playerDetail"></div>
+    </section>
+
+    <section id="tab-shop" class="tab card hidden">
+      <h2>ဆိုင် ပစ္စည်းများ</h2>
+      <div class="row">
+        <select id="shopCategory"><option value="">Category အားလုံး</option></select>
+        <select id="shopQuality"><option value="">Quality အားလုံး</option></select>
+        <input id="shopSearch" placeholder="ပစ္စည်းအမည် ရှာရန်">
+        <button onclick="loadShop()">စစ်ထုတ်မည်</button>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="shopLow" style="width:auto">
+          လက်ကျန်နည်းသော ပစ္စည်းများသာ (≤10)</label>
+        <input id="bulkPercent" type="number" placeholder="ဈေးနှုန်း % ပြောင်းရန် (ဥပမာ 10 / -10)">
+        <button class="secondary" onclick="bulkPrice()">Category/Quality အလိုက် ဈေးပြောင်းမည်</button>
+      </div>
+      <p><button onclick="editItem(null)">+ ပစ္စည်းအသစ် ထည့်မည်</button>
+         <button class="secondary" onclick="loadSales()">ရောင်းချမှု မှတ်တမ်း</button></p>
+      <div id="itemForm"></div>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>ပစ္စည်း</th><th>Category/Quality</th><th>ဝယ်/ရောင်း</th>
+        <th>Stock</th><th>အကျိုးသက်ရောက်မှု</th><th></th></tr></thead>
+        <tbody id="shopBody"></tbody>
+      </table></div>
+      <div id="salesBox"></div>
+    </section>
+
+    <section id="tab-economy" class="tab card hidden">
+      <h2>Gold Coin စနစ် သတ်မှတ်ချက်</h2>
+      <p class="muted">ပြောင်းလဲမှုသည် အကောင့်အသစ်များနှင့် နောက်ထပ် level
+        ရလဒ်များတွင် ချက်ချင်း အကျိုးသက်ရောက်ပါမည်။</p>
+      <div class="row">
+        <div><label>စတင် Gold Coin</label><input id="ecoStarting" type="number"></div>
+        <div><label>ပိတ်ချိန် (မိနစ်)</label><input id="ecoLock" type="number"></div>
+      </div>
+      <div id="ecoTiers"></div>
+      <button onclick="saveEconomy()">သိမ်းမည်</button>
+    </section>
+
+    <section id="tab-announce" class="tab card hidden">
+      <h2>ကြေညာချက်</h2>
+      <p class="muted">Active ကြေညာချက်ကို ဂိမ်းထဲတွင် ပြသပါမည်
+        (content-version မှတဆင့်)။</p>
+      <textarea id="annMessage" rows="3" placeholder="ကြေညာချက် စာသား"></textarea>
+      <button onclick="createAnnouncement()">ကြေညာချက် တင်မည်</button>
+      <div id="annList"></div>
+    </section>
+
+    <section id="tab-coinsales" class="tab card hidden">
+      <h2>Gold Coin ရောင်းချမှု</h2>
+      <div class="grid" id="coinReport"></div>
+      <h3>ငွေလွှဲအကောင့် သတ်မှတ်ချက်</h3>
+      <p class="muted">WavePay/KBZPay နံပါတ်နှင့် အကောင့်အမည်ကို ဤနေရာတွင်သာ
+        သတ်မှတ်ပါ။ အော်ဒါဖန်တီးသော ကစားသမားကိုသာ ပြသပါမည်။</p>
+      <div class="row">
+        <div><label>WavePay နံပါတ်</label><input id="payWaveNum"></div>
+        <div><label>WavePay အမည်</label><input id="payWaveName"></div>
+      </div>
+      <div class="row">
+        <div><label>KBZPay နံပါတ်</label><input id="payKbzNum"></div>
+        <div><label>KBZPay အမည်</label><input id="payKbzName"></div>
+      </div>
+      <button onclick="savePaymentAccounts()">ငွေလွှဲအကောင့် သိမ်းမည်</button>
+      <h3>Coin Packages</h3>
+      <div id="packageList"></div>
+      <div class="row">
+        <div><label>Coins</label><input id="pkgCoins" type="number"></div>
+        <div><label>ဈေးနှုန်း (MMK)</label><input id="pkgPrice" type="number"></div>
+        <div><label>Bonus Coins</label><input id="pkgBonus" type="number" value="0"></div>
+        <button onclick="createPackage()">Package ထည့်မည်</button>
+      </div>
+      <h3>ငွေလွှဲအော်ဒါများ</h3>
+      <div class="row">
+        <select id="orderStatus">
+          <option value="">အခြေအနေ အားလုံး</option>
+          <option value="submitted">စစ်ဆေးရန် (Submitted)</option>
+          <option value="pending_payment">ငွေလွှဲရန် စောင့်ဆိုင်း</option>
+          <option value="approved">အတည်ပြုပြီး</option>
+          <option value="rejected">ပယ်ချပြီး</option>
+          <option value="refunded">Refund လုပ်ပြီး</option>
+        </select>
+        <button onclick="loadCoinOrders()">စစ်ထုတ်မည်</button>
+      </div>
+      <div id="coinOrders"></div>
+    </section>
+
+    <section id="tab-security" class="tab card hidden">
+      <h2>မသမာမှု သတိပေးချက်များ (Anomaly Flags)</h2>
+      <p class="muted">MOD/HACK သံသယဖြစ်ဖွယ်များကို ပြသပါသည်။
+        အကောင့် ရပ်ဆိုင်း/ပိတ်ခြင်းကို ကစားသမား အသေးစိတ်မှ လုပ်ပါ။</p>
+      <button class="secondary" onclick="loadAnomalies()">ပြန်လည်စစ်ဆေးမည်</button>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>အချိန်</th><th>ကစားသမား</th><th>အမျိုးအစား</th>
+        <th>အဆင့်</th><th>အသေးစိတ်</th><th></th></tr></thead>
+        <tbody id="anomaliesBody"></tbody>
+      </table></div>
+    </section>
+
+    <section id="tab-trade" class="tab card hidden">
+      <h2>Trade စောင့်ကြည့်မှု</h2>
+      <div class="row">
+        <div><label>Trade Fee %</label><input id="tradeFee" type="number" step="0.5"></div>
+        <div><label>အနည်းဆုံး အဆင့်</label><input id="tradeMinLevel" type="number"></div>
+        <div><label>အကောင့်အသစ် စောင့်ချိန် (နာရီ)</label><input id="tradeCooldown" type="number"></div>
+        <button onclick="saveTradeSettings()">သိမ်းမည်</button>
+      </div>
+      <p><button class="secondary" onclick="loadTradeMonitor()">ပြန်လည်စစ်ဆေးမည်</button></p>
+      <h3>Listings</h3><div id="tradeListings"></div>
+      <h3>Trades</h3><div id="tradeTrades"></div>
+      <h3>Reports</h3><div id="tradeReports"></div>
+    </section>
+
+    <section id="tab-social" class="tab card hidden">
+      <h2>Player Report များ</h2>
+      <p class="muted">Private Chat ကို Report လုပ်ထားသော message ပါမှသာ
+      ကြည့်နိုင်ပြီး ကြည့်တိုင်း Audit Log တွင် မှတ်တမ်းတင်ပါသည်။</p>
+      <div id="socialReports"></div>
+      <h3>Milestone Reward သတ်မှတ်ချက်</h3>
+      <div id="rewardConfig"></div>
+      <p><button onclick="saveRewardConfig()">Reward သတ်မှတ်ချက် သိမ်းမည်</button></p>
+      <h3>Milestone Claim မှတ်တမ်း</h3>
+      <div id="rewardClaims"></div>
+      <p><button class="secondary" onclick="loadSocial()">ပြန်လည်စစ်ဆေးမည်</button></p>
+    </section>
+
+    <section id="tab-phones" class="tab card hidden">
+      <h2>ဖုန်း Model Catalog (2010 မှ ယခုအထိ)</h2>
+      <p class="muted">Brand/Model အမည်များသည် ပြုပြင်ရေးပညာပေးအတွက်သာ ဖြစ်ပြီး
+      Logo မပါဝင်ပါ။ မည်သည့် ကုမ္ပဏီနှင့်မျှ ဆက်စပ်မှု မရှိပါ။</p>
+      <div class="row">
+        <input id="phoneSearch" placeholder="ရှာရန် (ဥပမာ iPhone 16)" style="flex:2">
+        <select id="phoneEraFilter">
+          <option value="">Era အားလုံး</option>
+          <option>2010-2013</option><option>2014-2017</option>
+          <option>2018-2020</option><option>2021-2023</option>
+          <option>2024-current</option>
+        </select>
+        <button class="secondary" onclick="loadPhoneModels()">ရှာမည်</button>
+      </div>
+      <h3>Model အသစ် ထည့်ရန်</h3>
+      <div class="row">
+        <input id="pmBrand" placeholder="Brand">
+        <input id="pmModel" placeholder="Model">
+        <input id="pmYear" type="number" placeholder="ခုနှစ်">
+        <select id="pmTier">
+          <option value="budget">budget</option>
+          <option value="midrange">midrange</option>
+          <option value="flagship">flagship</option>
+          <option value="foldable_premium">foldable/premium</option>
+          <option value="data_critical_rare">data-critical/rare</option>
+        </select>
+        <button onclick="createPhoneModel()">ထည့်မည်</button>
+      </div>
+      <div id="phoneModelList"></div>
+    </section>
+
+    <section id="tab-certs" class="tab card hidden">
+      <h2>လက်မှတ်များ</h2>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>အမည်</th><th>ကုဒ်</th><th>ကြယ်</th><th>ထုတ်ပေးရက်</th>
+        <th>အခြေအနေ</th><th></th></tr></thead>
+        <tbody id="certsBody"></tbody>
+      </table></div>
+    </section>
+
+    <section id="tab-audit" class="tab card hidden">
+      <h2>Admin လုပ်ဆောင်ချက် မှတ်တမ်း</h2>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>အချိန်</th><th>Admin</th><th>လုပ်ဆောင်ချက်</th>
+        <th>ပစ်မှတ်</th><th>အသေးစိတ်</th></tr></thead>
+        <tbody id="auditBody"></tbody>
+      </table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+'use strict';
+var token = sessionStorage.getItem('prg_admin_token') || '';
+var shopItems = [];
+var CATEGORIES = ['hand_tools','opening_heat','diagnostics','soldering_rework',
+  'cleaning_safety','spare_parts','software_calibration','consumables'];
+var QUALITIES = ['basic','copy','standard','professional','oem','genuine',
+  'master','industrial'];
+var TIERS = ['budget','midrange','flagship','foldable_premium','data_critical_rare'];
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
+  });
+}
+function showMsg(text, ok) {
+  var el = document.getElementById('msg');
+  el.textContent = text;
+  el.className = 'msg ' + (ok ? 'ok' : 'err');
+  setTimeout(function () { el.className = 'msg'; }, 5000);
+}
+function api(method, path, body) {
+  return fetch(path, {
+    method: method,
+    headers: { 'Content-Type': 'application/json',
+               'Authorization': 'Bearer ' + token },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function (res) {
+    return res.json().catch(function () { return {}; }).then(function (data) {
+      if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+      return data;
+    });
+  });
+}
+function fmtDate(iso) { return iso ? new Date(iso).toLocaleString() : '-'; }
+
+function setLoggedIn(on) {
+  document.getElementById('loginCard').classList.toggle('hidden', on);
+  document.getElementById('app').classList.toggle('hidden', !on);
+  document.getElementById('logoutBtn').classList.toggle('hidden', !on);
+  if (on) { loadOverview(); loadPlayers(); loadShop(); loadEconomy();
+            loadAnnouncements(); loadCerts(); loadAudit();
+            loadCoinSales(); loadAnomalies(); loadTradeMonitor(); loadPhoneModels(); loadSocial(); }
+}
+
+document.getElementById('loginBtn').onclick = function () {
+  fetch('/api/admin/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: document.getElementById('loginUser').value,
+      password: document.getElementById('loginPass').value
+    })
+  }).then(function (res) {
+    return res.json().catch(function () { return {}; }).then(function (data) {
+      if (!res.ok) throw new Error(data.error || 'ဝင်ရောက်၍ မရပါ');
+      token = data.token;
+      sessionStorage.setItem('prg_admin_token', token);
+      showMsg('Admin ဝင်ရောက်ပြီးပါပြီ။', true);
+      setLoggedIn(true);
+    });
+  }).catch(function (e) { showMsg(e.message, false); });
+};
+document.getElementById('logoutBtn').onclick = function () {
+  api('POST', '/api/admin/logout').catch(function () {}).then(function () {
+    token = ''; sessionStorage.removeItem('prg_admin_token');
+    setLoggedIn(false);
+  });
+};
+
+document.getElementById('tabs').addEventListener('click', function (ev) {
+  var btn = ev.target.closest('button[data-tab]');
+  if (!btn) return;
+  document.querySelectorAll('#tabs button').forEach(function (b) {
+    b.classList.toggle('active', b === btn);
+  });
+  document.querySelectorAll('.tab').forEach(function (s) {
+    s.classList.toggle('hidden', s.id !== 'tab-' + btn.dataset.tab);
+  });
+});
+
+function loadOverview() {
+  api('GET', '/api/admin/overview').then(function (d) {
+    var o = d.overview;
+    var cards = [
+      ['ကစားသမား စုစုပေါင်း', o.players],
+      ['ယခု ပိတ်ထားသူ', o.lockedNow],
+      ['Disable လုပ်ထားသူ', o.disabled],
+      ['Gold Coin စုစုပေါင်း', o.totalCoins],
+      ['ဆိုင်ရောင်းရမှု (ကြိမ်)', o.shopSales.count],
+      ['ဆိုင်ရောင်းရငွေ (Coin)', o.shopSales.totalCoins],
+      ['ပြီးမြောက်အဆင့် စုစုပေါင်း', o.levelsCompleted],
+      ['လက်မှတ်', o.certificates],
+      ['ဆိုင်ပစ္စည်း', o.shopItems],
+      ['လက်ကျန်နည်းပစ္စည်း', o.lowStockItems]
+    ];
+    document.getElementById('overviewGrid').innerHTML = cards.map(function (c) {
+      return '<div class="stat"><b>' + esc(c[1]) + '</b><span>' +
+             esc(c[0]) + '</span></div>';
+    }).join('');
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+
+function loadPlayers() {
+  var q = encodeURIComponent(document.getElementById('playerSearch').value || '');
+  api('GET', '/api/admin/players?limit=100&q=' + q).then(function (d) {
+    document.getElementById('playersBody').innerHTML = d.players.map(function (p) {
+      var state = p.disabled ? '<span class="pill disabled">Disabled</span>'
+        : p.tutorialOnly ? '<span class="pill locked">Locked</span>'
+        : '<span class="pill">Active</span>';
+      return '<tr><td>' + esc(p.name) + '<div class="muted">' + esc(p.gameId || '') + ' · ID ' + p.id +
+        ' · ' + fmtDate(p.createdAt) + '</div></td><td>' + esc(p.phoneMasked) +
+        '</td><td>Lv ' + p.level + ' · ★' + p.totalStars + '</td><td>' +
+        p.goldCoins + '</td><td>' + state + '</td>' +
+        '<td><button class="small secondary" onclick="playerDetail(' + p.id +
+        ')">အသေးစိတ်</button></td></tr>';
+    }).join('') || '<tr><td colspan="6" class="muted">ကစားသမား မရှိသေးပါ</td></tr>';
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+
+function playerDetail(id) {
+  api('GET', '/api/admin/players/' + id).then(function (d) {
+    var p = d.player;
+    var tx = d.coinTransactions.map(function (t) {
+      return '<tr><td>' + fmtDate(t.createdAt) + '</td><td>' + esc(t.type) +
+        '</td><td>' + (t.amount > 0 ? '+' : '') + t.amount + '</td><td>' +
+        t.balanceAfter + '</td><td>' + esc(t.reason) + '</td></tr>';
+    }).join('');
+    var inv = d.inventory.map(function (i) {
+      return '<tr><td>' + esc(i.name) + '</td><td>' + i.quantity +
+        '</td><td>' + i.durabilityPercent + '%</td></tr>';
+    }).join('');
+    document.getElementById('playerDetail').innerHTML =
+      '<div class="card" style="background:#0b1220"><h3>' + esc(p.name) +
+      ' (ID ' + p.id + ')</h3>' +
+      '<p class="muted">ဖုန်း ' + esc(p.phoneMasked) +
+      ' · အဆင့် ' + p.level + ' · ကြယ် ' + p.totalStars +
+      ' · Gold Coin ' + p.goldCoins +
+      (p.lockedUntil ? ' · ပိတ်ချိန် ' + fmtDate(p.lockedUntil) : '') +
+      ' · နောက်ဆုံးအသုံးပြုချိန် ' + fmtDate(p.lastActiveAt) + '</p>' +
+      '<div class="row"><input id="adjAmount" type="number" placeholder="Coin +/- ပမာဏ">' +
+      '<input id="adjReason" placeholder="အကြောင်းရင်း (မဖြစ်မနေ)">' +
+      '<button onclick="adjustCoins(' + p.id + ')">Coin ပြင်မည်</button></div>' +
+      '<div class="row">' +
+      '<button class="secondary" onclick="playerAction(' + p.id + ',\'reveal-phone\')">ဖုန်းအပြည့် ကြည့်မည်</button>' +
+      '<button class="secondary" onclick="playerAction(' + p.id + ',\'lock\')">၁ နာရီ ပိတ်မည်</button>' +
+      '<button class="secondary" onclick="playerAction(' + p.id + ',\'unlock\')">ပိတ်ထားမှု ဖွင့်မည်</button>' +
+      (p.disabled
+        ? '<button class="secondary" onclick="playerAction(' + p.id + ',\'enable\')">Enable</button>'
+        : '<button class="danger" onclick="playerAction(' + p.id + ',\'disable\')">Disable</button>') +
+      '<button class="danger" onclick="resetProgress(' + p.id + ')">Progress ပြန်စမည်</button>' +
+      (p.suspended
+        ? '<button class="secondary" onclick="playerAction(' + p.id + ',\'unban\')">Ban ဖွင့်မည် (Unban)</button>'
+        : '<button class="danger" onclick="suspendPlayer(' + p.id + ')">ရပ်ဆိုင်း/Ban မည်</button>') +
+      (p.tradeFrozen
+        ? '<button class="secondary" onclick="playerAction(' + p.id + ',\'trade-unfreeze\')">Trade ပြန်ဖွင့်မည်</button>'
+        : '<button class="secondary" onclick="playerAction(' + p.id + ',\'trade-freeze\')">Trade ပိတ်မည်</button>') +
+      '</div><div id="revealBox"></div>' +
+      '<h4>Coin မှတ်တမ်း</h4><div style="overflow-x:auto"><table>' +
+      '<thead><tr><th>အချိန်</th><th>အမျိုးအစား</th><th>ပမာဏ</th>' +
+      '<th>လက်ကျန်</th><th>အကြောင်းရင်း</th></tr></thead><tbody>' + tx +
+      '</tbody></table></div>' +
+      '<h4>Inventory</h4><table><thead><tr><th>ပစ္စည်း</th><th>အရေအတွက်</th>' +
+      '<th>ကြာရှည်ခံမှု</th></tr></thead><tbody>' + inv + '</tbody></table>' +
+      '<div id="playerFull"></div></div>';
+    loadPlayerFull(p.id);
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function adjustCoins(id) {
+  api('POST', '/api/admin/players/' + id + '/adjust-coins', {
+    amount: Number(document.getElementById('adjAmount').value),
+    reason: document.getElementById('adjReason').value
+  }).then(function () {
+    showMsg('Coin ပြင်ပြီးပါပြီ။', true); loadPlayers(); playerDetail(id);
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function playerAction(id, action) {
+  api('POST', '/api/admin/players/' + id + '/' + action, {})
+    .then(function (d) {
+      if (action === 'reveal-phone') {
+        document.getElementById('revealBox').innerHTML =
+          '<p>ဖုန်းနံပါတ်: <b>' + esc(d.phone) + '</b></p>';
+        return;
+      }
+      showMsg('လုပ်ဆောင်ပြီးပါပြီ။', true); loadPlayers(); playerDetail(id);
+    }).catch(function (e) { showMsg(e.message, false); });
+}
+function resetProgress(id) {
+  if (!confirm('Progress အားလုံး ပြန်စမှာ သေချာပါသလား?')) return;
+  api('POST', '/api/admin/players/' + id + '/reset-progress', { confirm: true })
+    .then(function () {
+      showMsg('Progress ပြန်စပြီးပါပြီ။', true); loadPlayers(); playerDetail(id);
+    }).catch(function (e) { showMsg(e.message, false); });
+}
+
+function fillShopFilters() {
+  var c = document.getElementById('shopCategory');
+  var q = document.getElementById('shopQuality');
+  if (c.options.length === 1) {
+    CATEGORIES.forEach(function (v) {
+      c.innerHTML += '<option value="' + v + '">' + v + '</option>';
+    });
+    QUALITIES.forEach(function (v) {
+      q.innerHTML += '<option value="' + v + '">' + v + '</option>';
+    });
+  }
+}
+function loadShop() {
+  fillShopFilters();
+  var params = '?category=' + encodeURIComponent(document.getElementById('shopCategory').value) +
+    '&quality=' + encodeURIComponent(document.getElementById('shopQuality').value) +
+    '&q=' + encodeURIComponent(document.getElementById('shopSearch').value) +
+    (document.getElementById('shopLow').checked ? '&lowStock=1' : '');
+  api('GET', '/api/admin/shop/items' + params).then(function (d) {
+    shopItems = d.items;
+    document.getElementById('shopBody').innerHTML = d.items.map(function (i) {
+      return '<tr><td>' + esc(i.name) + (i.active ? '' :
+        ' <span class="pill disabled">Inactive</span>') +
+        '<div class="muted">' + esc(i.description) + '</div></td><td>' +
+        esc(i.category) + '<br>' + esc(i.quality) + '</td><td>' + i.buyPrice +
+        ' / ' + i.sellPrice + '</td><td>' + i.stock + '</td><td class="muted">' +
+        'တိကျ ' + i.precision + ' · အောင်မြင် +' + i.successBonus +
+        '% · အန္တရာယ်လျော့ ' + i.damageRiskReduction + '% · အချိန်လျော့ ' +
+        i.timeReduction + '% · ကြာရှည် ' + i.durabilityMax +
+        ' · လိုအပ်အဆင့် ' + i.requiredLevel + '</td>' +
+        '<td><button class="small secondary" onclick="editItem(' + i.id +
+        ')">ပြင်မည်</button> <button class="small danger" onclick="deleteItem(' +
+        i.id + ')">ဖျက်/ပိတ်မည်</button></td></tr>';
+    }).join('') || '<tr><td colspan="6" class="muted">ပစ္စည်း မရှိပါ</td></tr>';
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function editItem(id) {
+  var i = id ? shopItems.find(function (x) { return x.id === id; }) : null;
+  var v = function (k, d) { return i ? i[k] : d; };
+  var opts = function (list, cur) {
+    return list.map(function (x) {
+      return '<option value="' + x + '"' + (x === cur ? ' selected' : '') +
+             '>' + x + '</option>';
+    }).join('');
+  };
+  document.getElementById('itemForm').innerHTML =
+    '<div class="card" style="background:#0b1220"><h3>' +
+    (i ? 'ပစ္စည်း ပြင်ရန်' : 'ပစ္စည်းအသစ်') + '</h3>' +
+    '<label>အမည်</label><input id="fName" value="' + esc(v('name','')) + '">' +
+    '<div class="row"><div><label>Category</label><select id="fCategory">' +
+    opts(CATEGORIES, v('category','hand_tools')) + '</select></div>' +
+    '<div><label>Quality</label><select id="fQuality">' +
+    opts(QUALITIES, v('quality','basic')) + '</select></div></div>' +
+    '<div class="row"><div><label>ဝယ်ဈေး</label><input id="fBuy" type="number" value="' + v('buyPrice',100) + '"></div>' +
+    '<div><label>ပြန်ရောင်းဈေး</label><input id="fSell" type="number" value="' + v('sellPrice',40) + '"></div>' +
+    '<div><label>Stock</label><input id="fStock" type="number" value="' + v('stock',10) + '"></div></div>' +
+    '<div class="row"><div><label>ကြာရှည်ခံမှု (durabilityMax)</label><input id="fDur" type="number" value="' + v('durabilityMax',100) + '"></div>' +
+    '<div><label>တိကျမှု (precision)</label><input id="fPrec" type="number" value="' + v('precision',50) + '"></div>' +
+    '<div><label>လိုအပ်အဆင့်</label><input id="fReq" type="number" value="' + v('requiredLevel',1) + '"></div></div>' +
+    '<div class="row"><div><label>အောင်မြင်မှု +%</label><input id="fSucc" type="number" value="' + v('successBonus',0) + '"></div>' +
+    '<div><label>ပျက်စီးအန္တရာယ် လျော့ %</label><input id="fRisk" type="number" value="' + v('damageRiskReduction',0) + '"></div>' +
+    '<div><label>အချိန် လျော့ %</label><input id="fTime" type="number" value="' + v('timeReduction',0) + '"></div></div>' +
+    '<label>ဖော်ပြချက်</label><textarea id="fDesc" rows="2">' + esc(v('description','')) + '</textarea>' +
+    '<label><input type="checkbox" id="fActive" style="width:auto"' +
+    (v('active', true) ? ' checked' : '') + '> Active (ရောင်းချမည်)</label>' +
+    '<p><button onclick="saveItem(' + (i ? i.id : 'null') + ')">သိမ်းမည်</button> ' +
+    '<button class="secondary" onclick="document.getElementById(\'itemForm\').innerHTML=\'\'">ပိတ်မည်</button></p></div>';
+  document.getElementById('itemForm').scrollIntoView({ behavior: 'smooth' });
+}
+function saveItem(id) {
+  var num = function (el) { return Number(document.getElementById(el).value); };
+  var body = {
+    name: document.getElementById('fName').value,
+    category: document.getElementById('fCategory').value,
+    quality: document.getElementById('fQuality').value,
+    buyPrice: num('fBuy'), sellPrice: num('fSell'), stock: num('fStock'),
+    durabilityMax: num('fDur'), precision: num('fPrec'),
+    requiredLevel: num('fReq'), successBonus: num('fSucc'),
+    damageRiskReduction: num('fRisk'), timeReduction: num('fTime'),
+    description: document.getElementById('fDesc').value,
+    active: document.getElementById('fActive').checked
+  };
+  var req = id ? api('PUT', '/api/admin/shop/items/' + id, body)
+               : api('POST', '/api/admin/shop/items', body);
+  req.then(function () {
+    showMsg('ပစ္စည်း သိမ်းပြီးပါပြီ။', true);
+    document.getElementById('itemForm').innerHTML = '';
+    loadShop();
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function deleteItem(id) {
+  if (!confirm('ဤပစ္စည်းကို ဖျက်ရန်/ပိတ်ရန် သေချာပါသလား?')) return;
+  api('POST', '/api/admin/shop/items/' + id + '/delete', {})
+    .then(function (d) {
+      showMsg(d.deleted ? 'ဖျက်ပြီးပါပြီ။' : 'အသုံးပြုထားသူရှိသဖြင့် ပိတ်ထားလိုက်ပါပြီ။', true);
+      loadShop();
+    }).catch(function (e) { showMsg(e.message, false); });
+}
+function bulkPrice() {
+  api('POST', '/api/admin/shop/bulk-price', {
+    category: document.getElementById('shopCategory').value || null,
+    quality: document.getElementById('shopQuality').value || null,
+    percent: Number(document.getElementById('bulkPercent').value)
+  }).then(function (d) {
+    showMsg('ပစ္စည်း ' + d.changed + ' ခု ဈေးနှုန်း ပြောင်းပြီးပါပြီ။', true);
+    loadShop();
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function loadSales() {
+  api('GET', '/api/admin/shop/sales?limit=50').then(function (d) {
+    document.getElementById('salesBox').innerHTML =
+      '<h3>ရောင်းချမှု မှတ်တမ်း</h3><div style="overflow-x:auto"><table>' +
+      '<thead><tr><th>အချိန်</th><th>ကစားသမား</th><th>ပစ္စည်း</th>' +
+      '<th>အမျိုးအစား</th><th>အရေအတွက်</th><th>စုစုပေါင်း</th></tr></thead>' +
+      '<tbody>' + d.sales.map(function (s) {
+        return '<tr><td>' + fmtDate(s.createdAt) + '</td><td>' +
+          esc(s.playerName || s.playerId) + '</td><td>' + esc(s.itemName || s.itemId) +
+          '</td><td>' + esc(s.action) + '</td><td>' + s.quantity +
+          '</td><td>' + s.total + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+
+function loadEconomy() {
+  api('GET', '/api/admin/economy').then(function (d) {
+    document.getElementById('ecoStarting').value = d.economy.startingCoins;
+    document.getElementById('ecoLock').value = d.economy.lockMinutes;
+    document.getElementById('ecoTiers').innerHTML = TIERS.map(function (t) {
+      var tier = d.economy.tiers[t];
+      var label = d.manifest.tiers[t].label + ' (' +
+        d.manifest.tiers[t].models.join(', ') + ')';
+      return '<div class="row"><div style="flex:2"><label>' + esc(label) +
+        '</label></div><div><label>ဆုကြေး +</label>' +
+        '<input id="eco-' + t + '-reward" type="number" value="' + tier.reward +
+        '"></div><div><label>ပေးလျော် -</label>' +
+        '<input id="eco-' + t + '-comp" type="number" value="' +
+        tier.compensation + '"></div></div>';
+    }).join('');
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function saveEconomy() {
+  var tiers = {};
+  TIERS.forEach(function (t) {
+    tiers[t] = {
+      reward: Number(document.getElementById('eco-' + t + '-reward').value),
+      compensation: Number(document.getElementById('eco-' + t + '-comp').value)
+    };
+  });
+  api('PUT', '/api/admin/economy', {
+    startingCoins: Number(document.getElementById('ecoStarting').value),
+    lockMinutes: Number(document.getElementById('ecoLock').value),
+    tiers: tiers
+  }).then(function () {
+    showMsg('Gold Coin စနစ် သိမ်းပြီးပါပြီ။', true); loadEconomy();
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+
+function loadAnnouncements() {
+  api('GET', '/api/admin/announcements').then(function (d) {
+    document.getElementById('annList').innerHTML = d.announcements.map(function (a) {
+      return '<div class="card" style="background:#0b1220"><p>' + esc(a.message) +
+        '</p><p class="muted">' + fmtDate(a.createdAt) + ' · ' +
+        (a.active ? 'Active' : 'Inactive') + '</p>' +
+        '<button class="small secondary" onclick="toggleAnnouncement(' + a.id +
+        ',' + (!a.active) + ')">' + (a.active ? 'ပိတ်မည်' : 'ဖွင့်မည်') +
+        '</button> <button class="small danger" onclick="deleteAnnouncement(' +
+        a.id + ')">ဖျက်မည်</button></div>';
+    }).join('') || '<p class="muted">ကြေညာချက် မရှိသေးပါ</p>';
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function createAnnouncement() {
+  api('POST', '/api/admin/announcements', {
+    message: document.getElementById('annMessage').value, active: true
+  }).then(function () {
+    document.getElementById('annMessage').value = '';
+    showMsg('ကြေညာချက် တင်ပြီးပါပြီ။', true); loadAnnouncements();
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function toggleAnnouncement(id, active) {
+  api('POST', '/api/admin/announcements/' + id, { active: active })
+    .then(loadAnnouncements).catch(function (e) { showMsg(e.message, false); });
+}
+function deleteAnnouncement(id) {
+  api('POST', '/api/admin/announcements/' + id + '/delete', {})
+    .then(loadAnnouncements).catch(function (e) { showMsg(e.message, false); });
+}
+
+function suspendPlayer(id) {
+  var reason = prompt('ရပ်ဆိုင်း/Ban ရန် အကြောင်းရင်း ထည့်ပါ');
+  if (!reason) return;
+  api('POST', '/api/admin/players/' + id + '/ban', { reason: reason })
+    .then(function () {
+      showMsg('အကောင့် ရပ်ဆိုင်းပြီးပါပြီ။', true); loadPlayers(); playerDetail(id);
+    }).catch(function (e) { showMsg(e.message, false); });
+}
+function loadCoinSales() {
+  api('GET', '/api/admin/coin-orders/report').then(function (d) {
+    var r = d.report;
+    var cards = [['ယနေ့ ရောင်းရငွေ (MMK)', r.todayMMK],
+      ['ယခုလ ရောင်းရငွေ (MMK)', r.monthMMK],
+      ['စုစုပေါင်း (MMK)', r.totalMMK],
+      ['Refund (MMK)', r.refundedMMK],
+      ['အသားတင် (MMK)', r.netMMK],
+      ['စစ်ဆေးရန် အော်ဒါ', r.pendingReview],
+      ['အတည်ပြုပြီး အော်ဒါ', r.approvedOrders]];
+    document.getElementById('coinReport').innerHTML = cards.map(function (c) {
+      return '<div class="stat"><b>' + esc(c[1]) + '</b><span>' +
+             esc(c[0]) + '</span></div>';
+    }).join('');
+  }).catch(function () {});
+  api('GET', '/api/admin/payment-accounts').then(function (d) {
+    document.getElementById('payWaveNum').value = d.paymentAccounts.wavepay.number;
+    document.getElementById('payWaveName').value = d.paymentAccounts.wavepay.name;
+    document.getElementById('payKbzNum').value = d.paymentAccounts.kbzpay.number;
+    document.getElementById('payKbzName').value = d.paymentAccounts.kbzpay.name;
+  }).catch(function () {});
+  loadPackages(); loadCoinOrders();
+}
+function savePaymentAccounts() {
+  api('PUT', '/api/admin/payment-accounts', {
+    wavepay: { number: document.getElementById('payWaveNum').value,
+               name: document.getElementById('payWaveName').value },
+    kbzpay: { number: document.getElementById('payKbzNum').value,
+              name: document.getElementById('payKbzName').value }
+  }).then(function () { showMsg('ငွေလွှဲအကောင့် သိမ်းပြီးပါပြီ။', true); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+function loadPackages() {
+  api('GET', '/api/admin/coin-packages').then(function (d) {
+    document.getElementById('packageList').innerHTML = d.packages.map(function (p) {
+      return '<div class="row"><span style="flex:2"><b>' + p.totalCoins +
+        ' Coins</b> (' + p.coins + ' + bonus ' + p.bonusCoins + ') — ' +
+        p.priceMMK + ' MMK ' + (p.active ? '' : '(Inactive)') + '</span>' +
+        '<button class="small secondary" onclick="togglePackage(' + p.id +
+        ',' + (!p.active) + ')">' + (p.active ? 'ပိတ်မည်' : 'ဖွင့်မည်') +
+        '</button><button class="small danger" onclick="deletePackage(' +
+        p.id + ')">ဖျက်မည်</button></div>';
+    }).join('') || '<p class="muted">Package မရှိသေးပါ</p>';
+  }).catch(function () {});
+}
+function createPackage() {
+  api('POST', '/api/admin/coin-packages', {
+    coins: Number(document.getElementById('pkgCoins').value),
+    priceMMK: Number(document.getElementById('pkgPrice').value),
+    bonusCoins: Number(document.getElementById('pkgBonus').value || 0),
+    active: true
+  }).then(function () { showMsg('Package ထည့်ပြီးပါပြီ။', true); loadPackages(); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+function togglePackage(id, active) {
+  api('POST', '/api/admin/coin-packages/' + id, { active: active })
+    .then(loadPackages).catch(function (e) { showMsg(e.message, false); });
+}
+function deletePackage(id) {
+  if (!confirm('Package ကို ဖျက်ရန်/ပိတ်ရန် သေချာပါသလား?')) return;
+  api('POST', '/api/admin/coin-packages/' + id + '/delete', {})
+    .then(loadPackages).catch(function (e) { showMsg(e.message, false); });
+}
+function loadCoinOrders() {
+  var status = document.getElementById('orderStatus').value;
+  api('GET', '/api/admin/coin-orders' +
+      (status ? '?status=' + encodeURIComponent(status) : ''))
+    .then(function (d) {
+      document.getElementById('coinOrders').innerHTML =
+        d.orders.map(function (o) {
+          return '<div class="card" style="background:#0b1220"><b>' +
+            esc(o.orderCode) + '</b> · ' + esc(o.playerName || o.playerId) +
+            ' · ' + o.totalCoins + ' Coins · ' + o.priceMMK + ' MMK' +
+            '<div class="muted">အခြေအနေ: ' + esc(o.status) +
+            (o.paymentMethod ? ' · ' + esc(o.paymentMethod) : '') +
+            (o.transactionId ? ' · Txn ' + esc(o.transactionId) : '') +
+            (o.senderPhone ? ' · ပို့သူ ' + esc(o.senderPhone) : '') +
+            ' · ' + fmtDate(o.createdAt) +
+            (o.reviewReason ? ' · ' + esc(o.reviewReason) : '') +
+            (o.creditedCoins != null ? ' · ထည့်ပေးပြီး ' + o.creditedCoins + ' Coins' : '') +
+            '</div>' +
+            (o.status === 'submitted'
+              ? '<div class="row"><input id="creditCoins-' + o.id +
+                '" type="number" placeholder="ထည့်ပေးမည့် Coin ပမာဏ (Package: ' +
+                o.totalCoins + ')">' +
+                '<input id="creditReason-' + o.id +
+                '" placeholder="အကြောင်းရင်း (ပမာဏ မတူပါက မဖြစ်မနေ)"></div>'
+              : '') +
+            (o.hasSlip
+              ? '<button class="small secondary" onclick="viewSlip(' + o.id +
+                ')">ပြေစာပုံ ကြည့်မည်</button> ' : '') +
+            (o.status === 'submitted'
+              ? '<button class="small" onclick="approveOrder(' + o.id +
+                ')">အတည်ပြုပြီး Coin ထည့်မည်</button> ' +
+                '<button class="small danger" onclick="rejectOrder(' + o.id +
+                ')">ပယ်ချမည်</button>' : '') +
+            (o.status === 'approved'
+              ? '<button class="small danger" onclick="refundOrder(' + o.id +
+                ')">Refund / Coin ပြန်နှုတ်မည်</button>' : '') +
+            '<div id="slip-' + o.id + '"></div></div>';
+        }).join('') || '<p class="muted">အော်ဒါ မရှိသေးပါ</p>';
+    }).catch(function (e) { showMsg(e.message, false); });
+}
+function viewSlip(id) {
+  fetch('/api/admin/coin-orders/' + id + '/slip', {
+    headers: { 'Authorization': 'Bearer ' + token }
+  }).then(function (res) {
+    if (!res.ok) throw new Error('ပြေစာပုံ ရယူ၍ မရပါ');
+    return res.blob();
+  }).then(function (blob) {
+    var url = URL.createObjectURL(blob);
+    document.getElementById('slip-' + id).innerHTML =
+      '<img src="' + url + '" style="max-width:100%;border-radius:8px;margin-top:8px">';
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function approveOrder(id) {
+  var amountEl = document.getElementById('creditCoins-' + id);
+  var reasonEl = document.getElementById('creditReason-' + id);
+  var body = {};
+  if (amountEl && amountEl.value) body.customCoins = Number(amountEl.value);
+  if (reasonEl && reasonEl.value) body.reason = reasonEl.value;
+  if (!confirm('ပြေစာ မှန်ကန်ကြောင်း စစ်ဆေးပြီးပြီလား? ' +
+      (body.customCoins ? body.customCoins + ' Coins' : 'Package ပမာဏအတိုင်း') +
+      ' ထည့်ပေးပါမည်။')) return;
+  api('POST', '/api/admin/coin-orders/' + id + '/approve', body)
+    .then(function () {
+      showMsg('အတည်ပြုပြီး Coin ထည့်ပြီးပါပြီ။', true); loadCoinSales();
+    }).catch(function (e) { showMsg(e.message, false); });
+}
+function rejectOrder(id) {
+  var reason = prompt('ပယ်ချရန် အကြောင်းရင်း ထည့်ပါ');
+  if (!reason) return;
+  api('POST', '/api/admin/coin-orders/' + id + '/reject', { reason: reason })
+    .then(function () { showMsg('ပယ်ချပြီးပါပြီ။', true); loadCoinSales(); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+function refundOrder(id) {
+  var reason = prompt('Refund အကြောင်းရင်း ထည့်ပါ');
+  if (!reason) return;
+  api('POST', '/api/admin/coin-orders/' + id + '/refund', { reason: reason })
+    .then(function () { showMsg('Refund လုပ်ပြီးပါပြီ။', true); loadCoinSales(); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+function loadAnomalies() {
+  api('GET', '/api/admin/anomalies?limit=100').then(function (d) {
+    document.getElementById('anomaliesBody').innerHTML =
+      d.anomalies.map(function (a) {
+        return '<tr><td>' + fmtDate(a.createdAt) + '</td><td>' +
+          esc(a.playerName || a.playerId || '-') + '</td><td>' + esc(a.type) +
+          '</td><td>' + esc(a.severity) + '</td><td class="muted">' +
+          esc(JSON.stringify(a.details)) + '</td><td>' +
+          (a.resolved ? '<span class="pill">Resolved</span>'
+            : '<button class="small secondary" onclick="resolveAnomaly(' +
+              a.id + ')">ဖြေရှင်းပြီး</button>') + '</td></tr>';
+      }).join('') || '<tr><td colspan="6" class="muted">သတိပေးချက် မရှိသေးပါ</td></tr>';
+  }).catch(function () {});
+}
+function resolveAnomaly(id) {
+  api('POST', '/api/admin/anomalies/' + id + '/resolve', {})
+    .then(loadAnomalies).catch(function (e) { showMsg(e.message, false); });
+}
+function loadTradeMonitor() {
+  api('GET', '/api/admin/trade/settings').then(function (d) {
+    document.getElementById('tradeFee').value = d.settings.feePercent;
+    document.getElementById('tradeMinLevel').value = d.settings.minLevel;
+    document.getElementById('tradeCooldown').value =
+      d.settings.newAccountCooldownHours;
+  }).catch(function () {});
+  api('GET', '/api/admin/trade/listings').then(function (d) {
+    document.getElementById('tradeListings').innerHTML =
+      d.listings.slice(0, 50).map(function (l) {
+        return '<div class="row"><span style="flex:3"><b>' + esc(l.itemName) +
+          '</b> x' + l.quantity + ' · ' + esc(l.sellerName || l.sellerId) +
+          ' · ' + l.askingCoins + ' Coins · ' + esc(l.status) +
+          ' · ကြာရှည် ' + l.durabilityPercent + '%</span></div>';
+      }).join('') || '<p class="muted">Listing မရှိသေးပါ</p>';
+  }).catch(function () {});
+  api('GET', '/api/admin/trade/trades').then(function (d) {
+    document.getElementById('tradeTrades').innerHTML =
+      d.trades.slice(0, 50).map(function (t) {
+        return '<div class="card" style="background:#0b1220">Trade #' + t.id +
+          ' · ' + t.initiatorId + ' ↔ ' + t.recipientId + ' · ' +
+          esc(t.status) + ' · Coins ' + t.initiatorCoins + '/' +
+          t.recipientCoins + ' · Fee ' + t.feeCoins +
+          (t.status === 'completed'
+            ? ' <button class="small danger" onclick="reverseTrade(' + t.id +
+              ')">Reverse မည်</button>' : '') + '</div>';
+      }).join('') || '<p class="muted">Trade မရှိသေးပါ</p>';
+  }).catch(function () {});
+  api('GET', '/api/admin/trade/reports').then(function (d) {
+    document.getElementById('tradeReports').innerHTML =
+      d.reports.map(function (r) {
+        return '<div class="row"><span style="flex:3">' +
+          esc(r.reporterName || r.reporterId) + ' → ' +
+          esc(r.reportedName || r.reportedId) + ': ' + esc(r.reason) +
+          '</span></div>';
+      }).join('') || '<p class="muted">Report မရှိသေးပါ</p>';
+  }).catch(function () {});
+}
+function saveTradeSettings() {
+  api('PUT', '/api/admin/trade/settings', {
+    feePercent: Number(document.getElementById('tradeFee').value),
+    minLevel: Number(document.getElementById('tradeMinLevel').value),
+    newAccountCooldownHours: Number(document.getElementById('tradeCooldown').value)
+  }).then(function () { showMsg('Trade setting သိမ်းပြီးပါပြီ။', true); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+function reverseTrade(id) {
+  var reason = prompt('Reverse အကြောင်းရင်း ထည့်ပါ');
+  if (!reason) return;
+  api('POST', '/api/admin/trade/trades/' + id + '/reverse', { reason: reason })
+    .then(function () { showMsg('Trade Reverse ပြီးပါပြီ။', true); loadTradeMonitor(); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+var phoneModelsCache = [];
+function loadPhoneModels() {
+  var q = document.getElementById('phoneSearch').value || '';
+  var era = document.getElementById('phoneEraFilter').value || '';
+  api('GET', '/api/admin/phone-models').then(function (d) {
+    phoneModelsCache = d.models;
+    var list = d.models.filter(function (m) {
+      if (era && m.era !== era) return false;
+      if (q && (m.brand + ' ' + m.model).toLowerCase()
+          .indexOf(q.toLowerCase()) < 0) return false;
+      return true;
+    });
+    document.getElementById('phoneModelList').innerHTML =
+      '<p class="muted">စုစုပေါင်း ' + list.length + ' Model</p>' +
+      list.slice(0, 200).map(function (m) {
+        return '<div class="row"><span style="flex:3"><b>' + esc(m.brand) +
+          ' ' + esc(m.model) + '</b> · ' + m.releaseYear + ' · ' +
+          esc(m.era) + ' · ' + esc(m.valueTier) +
+          (m.active ? '' : ' · (ပိတ်ထား)') + '</span>' +
+          '<button class="small secondary" onclick="editPhoneTier(' + m.id +
+          ')">Tier ပြင်မည်</button>' +
+          (m.active
+            ? '<button class="small danger" onclick="deactivatePhoneModel(' +
+              m.id + ')">ပိတ်မည်</button>'
+            : '<button class="small" onclick="activatePhoneModel(' + m.id +
+              ')">ပြန်ဖွင့်မည်</button>') + '</div>';
+      }).join('');
+  }).catch(function () {});
+}
+function createPhoneModel() {
+  api('POST', '/api/admin/phone-models', {
+    brand: document.getElementById('pmBrand').value,
+    model: document.getElementById('pmModel').value,
+    releaseYear: Number(document.getElementById('pmYear').value),
+    valueTier: document.getElementById('pmTier').value
+  }).then(function () { showMsg('Model ထည့်ပြီးပါပြီ။', true); loadPhoneModels(); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+function editPhoneTier(id) {
+  var tier = prompt('Tier: budget / midrange / flagship / foldable_premium / data_critical_rare');
+  if (!tier) return;
+  api('PUT', '/api/admin/phone-models/' + id, { valueTier: tier })
+    .then(function () { showMsg('Tier ပြင်ပြီးပါပြီ။', true); loadPhoneModels(); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+function deactivatePhoneModel(id) {
+  api('DELETE', '/api/admin/phone-models/' + id)
+    .then(function () { loadPhoneModels(); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+function activatePhoneModel(id) {
+  api('PUT', '/api/admin/phone-models/' + id, { active: true })
+    .then(function () { loadPhoneModels(); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+function loadCerts() {
+  api('GET', '/api/admin/certificates').then(function (d) {
+    document.getElementById('certsBody').innerHTML = d.certificates.map(function (c) {
+      return '<tr><td>' + esc(c.name) + '<div class="muted">' +
+        esc(c.phoneMasked) + '</div></td><td>' + esc(c.verificationCode) +
+        '</td><td>★' + c.totalStars + '</td><td>' + fmtDate(c.issuedAt) +
+        '</td><td>' + (c.revoked
+          ? '<span class="pill locked">Revoked</span>'
+          : '<span class="pill">Valid</span>') + '</td><td>' +
+        (c.revoked
+          ? '<button class="small secondary" onclick="certAction(' + c.playerId + ',\'restore\')">ပြန်ဖွင့်မည်</button>'
+          : '<button class="small danger" onclick="certAction(' + c.playerId + ',\'revoke\')">ပယ်ဖျက်မည်</button>') +
+        '</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="muted">လက်မှတ် မရှိသေးပါ</td></tr>';
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function certAction(playerId, action) {
+  api('POST', '/api/admin/certificates/' + playerId + '/' + action, {})
+    .then(function () { showMsg('လုပ်ဆောင်ပြီးပါပြီ။', true); loadCerts(); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+
+function loadAudit() {
+  api('GET', '/api/admin/audit?limit=100').then(function (d) {
+    document.getElementById('auditBody').innerHTML = d.audit.map(function (a) {
+      return '<tr><td>' + fmtDate(a.createdAt) + '</td><td>' + esc(a.admin) +
+        '</td><td>' + esc(a.action) + '</td><td>' +
+        esc((a.targetType || '') + ' ' + (a.targetId || '')) +
+        '</td><td class="muted">' + esc(JSON.stringify(a.details)) +
+        '</td></tr>';
+    }).join('') || '<tr><td colspan="5" class="muted">မှတ်တမ်း မရှိသေးပါ</td></tr>';
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+
+if (token) {
+  api('GET', '/api/admin/me').then(function () { setLoggedIn(true); })
+    .catch(function () { token = ''; sessionStorage.removeItem('prg_admin_token'); });
+}
+
+function loadPlayerFull(id) {
+  api('GET', '/api/admin/players/' + id + '/full').then(function (d) {
+    var p = d.player;
+    var list = function (arr, fn) {
+      return arr.length ? arr.map(fn).join('') : '<span class="muted">မရှိပါ</span>';
+    };
+    document.getElementById('playerFull').innerHTML =
+      '<h4>Profile / Social (FixMaster)</h4>' +
+      '<p>Game ID <b>' + esc(p.gameId) + '</b> · Bio: ' + esc(p.bio || '-') +
+      '<br>Frame: ' + esc(p.avatarFrame || '-') + ' · Theme: ' +
+      esc(p.profileTheme) + ' · Online: ' + (p.online ? 'Yes' : 'No') +
+      ' · နောက်ဆုံး: ' + fmtDate(p.lastSeenAt) +
+      '<br>Owned frames: ' + esc(p.ownedFrames.map(function (f) { return f.id; }).join(', ') || '-') +
+      '<br>Owned themes: ' + esc(p.ownedThemes.map(function (t) { return t.id; }).join(', ') || '-') +
+      '</p><div id="adminPhotoBox"></div>' +
+      '<div class="row">' +
+      (p.hasPhoto ? '<button class="secondary" onclick="viewAdminPhoto(' + p.id + ')">ဓာတ်ပုံ ကြည့်မည်</button>' : '') +
+      '<button class="secondary" onclick="profileModeration(' + p.id + ',\'remove_photo\')">ဓာတ်ပုံ ဖျက်မည်</button>' +
+      '<button class="danger" onclick="profileModeration(' + p.id + ',\'block_photo\')">ဓာတ်ပုံ ပိတ်မည်</button>' +
+      '<button class="secondary" onclick="profileModeration(' + p.id + ',\'unblock_photo\')">ဓာတ်ပုံ ပြန်ဖွင့်မည်</button>' +
+      '<button class="secondary" onclick="profileModeration(' + p.id + ',\'reset_name\')">အမည် Reset</button>' +
+      '<button class="danger" onclick="profileModeration(' + p.id + ',\'block_name\')">အမည် ပိတ်မည်</button>' +
+      '<button class="secondary" onclick="profileModeration(' + p.id + ',\'unblock_name\')">အမည် ပြန်ဖွင့်မည်</button>' +
+      '</div>' +
+      '<h4>မိတ်ဆွေများ (' + d.friends.length + ')</h4><p>' +
+      list(d.friends, function (f) {
+        return esc(f.displayName) + ' (' + esc(f.gameId) + ') ' +
+          '<button class="small secondary" onclick="socialControl(' + p.id +
+          ',\'unfriend\',\'' + esc(f.gameId) + '\')">Unfriend</button> ';
+      }) + '</p>' +
+      '<h4>Block ထားသူများ</h4><p>' +
+      list(d.blocks, function (bl) {
+        return esc(bl.displayName) + ' (' + esc(bl.gameId) + ') ' +
+          '<button class="small secondary" onclick="socialControl(' + p.id +
+          ',\'unblock\',\'' + esc(bl.gameId) + '\')">Unblock</button> ';
+      }) + '</p>' +
+      '<h4>Reports</h4><p>' +
+      list(d.reports, function (r) {
+        return '#' + r.reportId + ' ' + esc(r.category) + ' · ' +
+          esc(r.direction) + ' · ' + esc(r.status) + '<br>';
+      }) + '</p>' +
+      '<h4>Milestone Claims</h4><p>' +
+      list(d.milestoneClaims, function (cl) {
+        return 'အဆင့် ' + cl.level + ' · ' + fmtDate(cl.claimedAt) + '<br>';
+      }) + '</p>' +
+      '<h4>Coin Orders</h4><p>' +
+      list(d.coinOrders, function (o) {
+        return esc(o.orderCode) + ' · ' + esc(o.status) + ' · ' +
+          o.totalCoins + ' Coins' +
+          (o.creditedCoins != null ? ' · ထည့်ပြီး ' + o.creditedCoins : '') +
+          '<br>';
+      }) + '</p>' +
+      '<h4>Trades</h4><p>' +
+      list(d.trades, function (t) {
+        return '#' + t.id + ' ' + esc(t.status) + ' · ' +
+          esc(t.initiatorGameId) + ' ↔ ' + esc(t.recipientGameId) + '<br>';
+      }) + '</p>';
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function viewAdminPhoto(id) {
+  fetch('/api/admin/players/' + id + '/photo', {
+    headers: { 'Authorization': 'Bearer ' + token }
+  }).then(function (res) {
+    if (!res.ok) throw new Error('ဓာတ်ပုံ ရယူ၍ မရပါ');
+    return res.blob();
+  }).then(function (blob) {
+    document.getElementById('adminPhotoBox').innerHTML =
+      '<img src="' + URL.createObjectURL(blob) +
+      '" style="max-width:180px;border-radius:12px;margin:8px 0">';
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function profileModeration(id, action) {
+  var reason = prompt('အကြောင်းရင်း (မထည့်လည်းရ)') || '';
+  api('POST', '/api/admin/players/' + id + '/profile-moderation',
+    { action: action, reason: reason })
+    .then(function () {
+      showMsg('Profile moderation ပြီးပါပြီ။', true);
+      loadPlayers(); playerDetail(id);
+    }).catch(function (e) { showMsg(e.message, false); });
+}
+function socialControl(id, action, gameId) {
+  if (!confirm(action + ' လုပ်မှာ သေချာပါသလား?')) return;
+  api('POST', '/api/admin/players/' + id + '/social-control',
+    { action: action, gameId: gameId })
+    .then(function () {
+      showMsg('လုပ်ဆောင်ပြီးပါပြီ။', true); playerDetail(id);
+    }).catch(function (e) { showMsg(e.message, false); });
+}
+function loadSocial() {
+  api('GET', '/api/admin/reports').then(function (d) {
+    document.getElementById('socialReports').innerHTML =
+      d.reports.map(function (r) {
+        return '<div class="card" style="background:#0b1220"><b>#' +
+          r.reportId + '</b> ' + esc(r.category) + ' · ' + esc(r.status) +
+          '<div class="muted">တိုင်ကြားသူ ' + esc(r.reporter.displayName) +
+          ' (' + esc(r.reporter.gameId) + ') → တိုင်ကြားခံရသူ ' +
+          esc(r.reported.displayName) + ' (' + esc(r.reported.gameId) +
+          ') · ' + fmtDate(r.createdAt) +
+          (r.details ? '<br>' + esc(r.details) : '') + '</div>' +
+          (r.contextType === 'chat_message'
+            ? '<button class="small secondary" onclick="viewReportChat(' +
+              r.reportId + ')">Report လုပ်ထားသော Chat ကြည့်မည်</button> '
+            : '') +
+          '<button class="small" onclick="reviewReport(' + r.reportId +
+          ',\'actioned\')">အရေးယူပြီး</button> ' +
+          '<button class="small secondary" onclick="reviewReport(' +
+          r.reportId + ',\'reviewed\')">စစ်ဆေးပြီး</button> ' +
+          '<button class="small danger" onclick="reviewReport(' + r.reportId +
+          ',\'dismissed\')">ပယ်ချမည်</button>' +
+          '<div id="reportChat-' + r.reportId + '"></div></div>';
+      }).join('') || '<p class="muted">Report မရှိသေးပါ</p>';
+  }).catch(function (e) { showMsg(e.message, false); });
+  api('GET', '/api/admin/rewards/config').then(function (d) {
+    var lv = d.config.levels;
+    document.getElementById('rewardConfig').innerHTML =
+      '<div class="row">' +
+      '<div><label>အဆင့် ၇၀ Coin</label><input id="rw70" type="number" value="' +
+      lv['70'].coins + '"></div>' +
+      '<div><label>အဆင့် ၁၀၀ Coin</label><input id="rw100" type="number" value="' +
+      lv['100'].coins + '"></div>' +
+      '<div><label>အဆင့် ၆၀ Tool SKU</label><input id="rw60sku" value="' +
+      esc(lv['60'].toolSku) + '"></div></div>' +
+      '<p class="muted">အဆင့် ၁၀/၂၀/၅၀ Frame၊ အဆင့် ၉၀ ကျပန်း အပိုပစ္စည်း၊ ' +
+      'အဆင့် ၁၀၀ Expert Frame + Live Animation Theme ပုံသေဖြစ်သည်။</p>';
+  }).catch(function () {});
+  api('GET', '/api/admin/rewards/claims').then(function (d) {
+    document.getElementById('rewardClaims').innerHTML =
+      d.claims.map(function (cl) {
+        return '<div>' + esc(cl.displayName) + ' (' + esc(cl.gameId) +
+          ') · အဆင့် ' + cl.level + ' · ' + fmtDate(cl.claimedAt) + '</div>';
+      }).join('') || '<p class="muted">Claim မရှိသေးပါ</p>';
+  }).catch(function () {});
+}
+function viewReportChat(id) {
+  api('GET', '/api/admin/reports/' + id + '/chat').then(function (d) {
+    document.getElementById('reportChat-' + id).innerHTML =
+      '<div class="card" style="background:#111827">' +
+      d.messages.map(function (m) {
+        return '<div>' + (m.reported ? '<b>➤ </b>' : '') +
+          esc(m.senderName) + ' (' + esc(m.senderGameId) + '): ' +
+          esc(m.body) + ' <span class="muted">' + fmtDate(m.createdAt) +
+          '</span></div>';
+      }).join('') + '</div>';
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function reviewReport(id, status) {
+  var note = prompt('မှတ်ချက် (မထည့်လည်းရ)') || '';
+  api('POST', '/api/admin/reports/' + id + '/review',
+    { status: status, note: note })
+    .then(function () { showMsg('Report စစ်ဆေးပြီးပါပြီ။', true); loadSocial(); })
+    .catch(function (e) { showMsg(e.message, false); });
+}
+function saveRewardConfig() {
+  api('PUT', '/api/admin/rewards/config', { levels: {
+    60: { toolSku: document.getElementById('rw60sku').value },
+    70: { coins: Number(document.getElementById('rw70').value) },
+    100: { coins: Number(document.getElementById('rw100').value) }
+  } }).then(function () {
+    showMsg('Milestone Reward သတ်မှတ်ချက် သိမ်းပြီးပါပြီ။', true); loadSocial();
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+
+</script>
+</body>
+</html>
