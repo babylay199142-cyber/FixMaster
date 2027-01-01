@@ -1,11 +1,11 @@
 {
   "name": "fixmaster-server",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "FixMaster (ဖုန်းပြုပြင်ရေးဂိမ်း) — Online အကောင့်၊ Gold Coin၊ Shop၊ Profile/Friends/Chat၊ Admin Dashboard",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/smoke.js && node test/economy.js && node test/social.js && node test/multiplayer.js"
+    "test": "node test/smoke.js && node test/economy.js && node test/social.js && node test/multiplayer.js && node test/admin-settings.js"
   },
   "engines": {
     "node": ">=22"

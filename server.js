@@ -105,6 +105,22 @@ function tierAmounts(phoneTier) {
   return economyConfig.tiers[phoneTier] || PHONE_TIERS[phoneTier];
 }
 
+// Server settings (Admin Dashboard): maintenance mode + multiplayer toggle.
+// Stored in DB config key 'server_settings', cached in memory.
+let serverSettings = {
+  maintenanceMode: false,
+  maintenanceMessage: 'ဂိမ်းကို ခဏတာ ပြင်ဆင်နေပါတယ်။ ခဏနေမှ ပြန်ဝင်ပါ။',
+  multiplayerEnabled: true,
+};
+function normalizeServerSettings(raw) {
+  const o = raw && typeof raw === 'object' ? raw : {};
+  return {
+    maintenanceMode: !!o.maintenanceMode,
+    maintenanceMessage: String(o.maintenanceMessage || serverSettings.maintenanceMessage).slice(0, 300),
+    multiplayerEnabled: o.multiplayerEnabled !== false,
+  };
+}
+
 // Shop seed catalog: real-world phone-repair categories. Every item type
 // has 4 quality variants, each its own shop item with its own buy/sell
 // price, stock, durability, precision and gameplay effects:
@@ -3474,6 +3490,16 @@ async function loadEconomyConfig() {
   return economyConfig;
 }
 
+async function loadServerSettings() {
+  try {
+    const raw = await store.getConfig('server_settings');
+    if (raw) serverSettings = normalizeServerSettings(JSON.parse(raw));
+  } catch (e) {
+    console.error('server settings load failed, using defaults:', e && e.message);
+  }
+  return serverSettings;
+}
+
 function publicShopItem(item) {
   return {
     id: Number(item.id),
@@ -3832,6 +3858,28 @@ function makeRateLimit(maxPerMinute, message) {
 }
 app.use('/api/', makeRateLimit(300, 'ခဏစောင့်ပြီး ထပ်ကြိုးစားပါ။'));
 
+// Maintenance mode + multiplayer toggle (Admin-controlled). Admin APIs and
+// health checks always stay reachable so the owner can turn it back off.
+app.use('/api/', (req, res, next) => {
+  const p = req.path || '';
+  if (p.startsWith('/admin') || p === '/health' || p.startsWith('/resources')) return next();
+  if (serverSettings.maintenanceMode) {
+    return res.status(503).json({
+      ok: false, code: 'MAINTENANCE_MODE',
+      error: serverSettings.maintenanceMessage,
+      maintenance: true,
+    });
+  }
+  if (!serverSettings.multiplayerEnabled && p.startsWith('/multiplayer') &&
+      p !== '/multiplayer/ranks' && p !== '/multiplayer/leaderboard') {
+    return res.status(503).json({
+      ok: false, code: 'MULTIPLAYER_DISABLED',
+      error: 'Multiplayer Mode ကို ခဏတာ ပိတ်ထားပါတယ်။',
+    });
+  }
+  next();
+});
+
 // Per-account action rate limits (anti-MOD/HACK): keyed by player id +
 // device hash when present. Returns true when the action may proceed.
 const actionHits = new Map();
@@ -3857,7 +3905,9 @@ function asyncHandler(fn) {
 
 app.get('/api/health', (req, res) => {
   res.json({ ok: true, service: 'fixmaster', gameName: 'FixMaster',
-    gameSubtitle: 'ဖုန်းပြုပြင်ရေးဂိမ်း', storage: store.kind });
+    gameSubtitle: 'ဖုန်းပြုပြင်ရေးဂိမ်း', storage: store.kind,
+    maintenanceMode: serverSettings.maintenanceMode,
+    multiplayerEnabled: serverSettings.multiplayerEnabled });
 });
 app.get('/health', (req, res) => res.json({ ok: true }));
 
@@ -7525,6 +7575,77 @@ app.delete('/api/admin/phone-models/:id', asyncHandler(adminDeletePhoneModel));
 app.post('/api/admin/phone-models/:id/delete', asyncHandler(adminDeletePhoneModel));
 
 // --- Admin audit log ---
+// --- Admin server settings / status / export ---
+app.get('/api/admin/settings', asyncHandler(async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  res.json({ ok: true, settings: serverSettings });
+}));
+
+async function adminUpdateServerSettings(req, res) {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const before = { ...serverSettings };
+  serverSettings = normalizeServerSettings({ ...serverSettings, ...body });
+  await store.setConfig('server_settings', JSON.stringify(serverSettings), nowMs());
+  await audit(admin, 'server_settings_update', 'config', 'server_settings',
+    { before, after: serverSettings });
+  res.json({ ok: true, settings: serverSettings });
+}
+app.put('/api/admin/settings', asyncHandler(adminUpdateServerSettings));
+app.post('/api/admin/settings', asyncHandler(adminUpdateServerSettings));
+
+app.get('/api/admin/status', asyncHandler(async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const atMs = nowMs();
+  const players = await store.allPlayersAdmin();
+  const online = players.filter((p) =>
+    p.last_seen_at != null && atMs - Number(p.last_seen_at) <= 300000).length;
+  res.json({
+    ok: true,
+    status: {
+      service: 'fixmaster', gameName: 'FixMaster',
+      storage: store.kind,
+      uptimeSec: Math.floor(process.uptime()),
+      nodeVersion: process.version,
+      memoryRssMb: Math.round(process.memoryUsage().rss / 1048576),
+      players: players.length,
+      onlinePlayers: online,
+      disabledPlayers: players.filter((p) => Number(p.disabled)).length,
+      coinOrdersPending: (await store.listCoinOrders('submitted')).length,
+      anomaliesUnresolved: (await store.listAnomalies(200, true)).length,
+      settings: serverSettings,
+      checkedAt: new Date(atMs).toISOString(),
+    },
+  });
+}));
+
+app.get('/api/admin/export/players.csv', asyncHandler(async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const atMs = nowMs();
+  const players = await store.allPlayersAdmin();
+  const escCsv = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['id', 'name', 'game_id', 'phone_masked', 'level', 'completed',
+    'total_stars', 'gold_coins', 'disabled', 'online', 'created_at',
+    'last_active_at'].join(',')];
+  for (const p of players) {
+    const sum = adminPlayerSummary(p, atMs);
+    lines.push([sum.id, escCsv(sum.name), escCsv(sum.gameId || ''),
+      escCsv(sum.phoneMasked), sum.level, sum.completed, sum.totalStars,
+      sum.goldCoins, sum.disabled ? 1 : 0, sum.online ? 1 : 0,
+      sum.createdAt, sum.lastActiveAt].join(','));
+  }
+  await audit(admin, 'players_csv_export', 'export', 'players',
+    { rows: players.length });
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition',
+    'attachment; filename="fixmaster-players.csv"');
+  res.send('\ufeff' + lines.join('\r\n'));
+}));
+
 app.get('/api/admin/audit', asyncHandler(async (req, res) => {
   const admin = await requireAdmin(req, res);
   if (!admin) return;
@@ -7583,6 +7704,7 @@ app.use((err, req, res, next) => {
 async function start() {
   await store.init();
   await loadEconomyConfig();
+  await loadServerSettings();
   const server = app.listen(PORT, () => {
     console.log('FixMaster server listening on port', PORT,
       '| storage:', store.kind);

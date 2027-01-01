@@ -24,10 +24,13 @@
   .stat b { font-size:22px; display:block; color:var(--accent); }
   .stat span { color:var(--muted); font-size:13px; }
   button { background:var(--accent); color:#111827; border:0; border-radius:8px;
-           padding:9px 14px; font-weight:700; cursor:pointer; }
+           padding:9px 14px; font-weight:700; cursor:pointer; min-height:48px; }
   button.secondary { background:#334155; color:var(--text); }
   button.danger { background:var(--danger); color:#111827; }
-  button.small { padding:5px 9px; font-size:13px; }
+  button.small { padding:5px 9px; font-size:13px; min-height:48px; }
+  .bigbtn { width:100%; font-size:16px; padding:14px; margin:6px 0; text-align:left; }
+  .toggle-on { background:var(--danger) !important; color:#111827 !important; }
+  .toggle-off { background:#14532d !important; color:#f1f5f9 !important; }
   input, select, textarea { width:100%; padding:10px; border-radius:8px;
     border:1px solid #475569; background:#0b1220; color:var(--text);
     margin:4px 0 10px; }
@@ -87,6 +90,7 @@
       <button data-tab="phones">ဖုန်း Model များ</button>
       <button data-tab="certs">လက်မှတ်များ</button>
       <button data-tab="multiplayer">⚔️ Multiplayer / Rank</button>
+      <button data-tab="settings">⚙️ ဆက်တင်</button>
       <button data-tab="audit">မှတ်တမ်း (Audit)</button>
     </nav>
 
@@ -291,6 +295,27 @@
       </table></div>
     </section>
 
+    <section id="tab-settings" class="tab card hidden">
+      <h2>⚙️ ဆက်တင် (Settings)</h2>
+      <h3>Server အခြေအနေ</h3>
+      <div class="grid" id="statusGrid"></div>
+      <button class="bigbtn secondary" onclick="loadServerStatus()">🔍 Server အခြေအနေ စစ်ဆေးမည်</button>
+      <h3>ဂိမ်း ထိန်းချုပ်မှု</h3>
+      <label>Maintenance ပြသမည့် စာသား</label>
+      <input id="maintMessage" placeholder="ဂိမ်းကို ခဏတာ ပြင်ဆင်နေပါတယ်">
+      <button id="maintBtn" class="bigbtn" onclick="toggleMaintenance()">🛠 Maintenance Mode</button>
+      <button id="mpToggleBtn" class="bigbtn" onclick="toggleMultiplayer()">⚔️ Multiplayer Mode</button>
+      <button class="bigbtn danger" onclick="mpSeasonReset()">🏆 Rank Season Reset လုပ်မည်</button>
+      <h3>အမြန် ဆက်တင်များ</h3>
+      <button class="bigbtn secondary" onclick="goTab('announce')">📢 ကြေညာချက် တင်ရန် / ဖျက်ရန်</button>
+      <button class="bigbtn secondary" onclick="goTab('coinsales')">🪙 Gold Coin Package ဈေးနှုန်း / ငွေလွှဲအကောင့် ပြင်ရန်</button>
+      <button class="bigbtn secondary" onclick="goTab('shop')">🛒 Shop ပစ္စည်း ဈေးနှုန်း Bulk ပြင်ရန်</button>
+      <button class="bigbtn secondary" onclick="goTab('audit')">📜 Audit Log ကြည့်ရန်</button>
+      <h3>Data Export</h3>
+      <button class="bigbtn" onclick="exportPlayersCsv()">⬇️ ကစားသမားစာရင်း CSV Download</button>
+      <p class="muted">CSV တွင် ဖုန်းနံပါတ်ကို လုံခြုံရေးအတွက် ဖုံးကွယ်ထားပါသည်။</p>
+    </section>
+
     <section id="tab-audit" class="tab card hidden">
       <h2>Admin လုပ်ဆောင်ချက် မှတ်တမ်း</h2>
       <div style="overflow-x:auto"><table>
@@ -344,7 +369,7 @@ function setLoggedIn(on) {
   document.getElementById('logoutBtn').classList.toggle('hidden', !on);
   if (on) { loadOverview(); loadPlayers(); loadShop(); loadEconomy();
             loadAnnouncements(); loadCerts(); loadAudit();
-            loadCoinSales(); loadAnomalies(); loadTradeMonitor(); loadPhoneModels(); loadSocial(); loadMultiplayer(); }
+            loadCoinSales(); loadAnomalies(); loadTradeMonitor(); loadPhoneModels(); loadSocial(); loadMultiplayer(); loadServerSettings(); loadServerStatus(); }
 }
 
 document.getElementById('loginBtn').onclick = function () {
@@ -1230,6 +1255,99 @@ function saveRewardConfig() {
   }).catch(function (e) { showMsg(e.message, false); });
 }
 
+
+// --- Settings tab ---
+var serverSettings = { maintenanceMode:false, maintenanceMessage:'', multiplayerEnabled:true };
+function goTab(name) {
+  var btn = document.querySelector('#tabs button[data-tab="' + name + '"]');
+  if (btn) btn.click();
+}
+function renderSettingsButtons() {
+  var mb = document.getElementById('maintBtn');
+  var pb = document.getElementById('mpToggleBtn');
+  if (!mb || !pb) return;
+  mb.textContent = serverSettings.maintenanceMode
+    ? '🛠 Maintenance Mode: ဖွင့်ထားသည် — ပိတ်ရန် နှိပ်ပါ'
+    : '🛠 Maintenance Mode: ပိတ်ထားသည် — ဖွင့်ရန် နှိပ်ပါ';
+  mb.className = 'bigbtn ' + (serverSettings.maintenanceMode ? 'toggle-on' : 'toggle-off');
+  pb.textContent = serverSettings.multiplayerEnabled
+    ? '⚔️ Multiplayer Mode: ဖွင့်ထားသည် — ပိတ်ရန် နှိပ်ပါ'
+    : '⚔️ Multiplayer Mode: ပိတ်ထားသည် — ဖွင့်ရန် နှိပ်ပါ';
+  pb.className = 'bigbtn ' + (serverSettings.multiplayerEnabled ? 'toggle-off' : 'toggle-on');
+  var mm = document.getElementById('maintMessage');
+  if (mm && document.activeElement !== mm) mm.value = serverSettings.maintenanceMessage || '';
+}
+function loadServerSettings() {
+  api('GET', '/api/admin/settings').then(function (d) {
+    serverSettings = d.settings; renderSettingsButtons();
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function saveServerSettings(patch, okMsg) {
+  api('PUT', '/api/admin/settings', patch).then(function (d) {
+    serverSettings = d.settings; renderSettingsButtons();
+    showMsg(okMsg, true); loadServerStatus();
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function toggleMaintenance() {
+  var on = !serverSettings.maintenanceMode;
+  var msg = document.getElementById('maintMessage').value.trim();
+  if (on && !confirm('Maintenance Mode ဖွင့်ရင် ကစားသူများ ဂိမ်းထဲ ဝင်မရတော့ပါ။ Admin သာ ဝင်ရပါမည်။ သေချာပါသလား?')) return;
+  if (!on && !confirm('Maintenance Mode ပိတ်ပြီး ကစားသူများ ပြန်ဝင်ခွင့်ပြုမလား?')) return;
+  saveServerSettings({ maintenanceMode: on, maintenanceMessage: msg || serverSettings.maintenanceMessage },
+    on ? 'Maintenance Mode ဖွင့်ပြီးပါပြီ။' : 'Maintenance Mode ပိတ်ပြီးပါပြီ။');
+}
+function toggleMultiplayer() {
+  var on = !serverSettings.multiplayerEnabled;
+  if (!confirm(on ? 'Multiplayer Mode ပြန်ဖွင့်မလား?' : 'Multiplayer Mode ပိတ်ရင် ကစားသူများ ယှဉ်ပြိုင်၍ မရတော့ပါ။ သေချာပါသလား?')) return;
+  saveServerSettings({ multiplayerEnabled: on },
+    on ? 'Multiplayer Mode ဖွင့်ပြီးပါပြီ။' : 'Multiplayer Mode ပိတ်ပြီးပါပြီ။');
+}
+function loadServerStatus() {
+  api('GET', '/api/admin/status').then(function (d) {
+    var st = d.status;
+    var up = Math.floor(st.uptimeSec / 3600) + ' နာရီ ' +
+      Math.floor((st.uptimeSec % 3600) / 60) + ' မိနစ်';
+    var cards = [
+      ['Server', 'အလုပ်လုပ်နေသည် ✅'],
+      ['Storage', st.storage],
+      ['ကစားသမား စုစုပေါင်း', st.players],
+      ['Online (၅ မိနစ်အတွင်း)', st.onlinePlayers],
+      ['Disable လုပ်ထားသူ', st.disabledPlayers],
+      ['စစ်ဆေးရန် Coin အော်ဒါ', st.coinOrdersPending],
+      ['Anomaly သတိပေးချက်', st.anomaliesUnresolved],
+      ['Server လည်ပတ်ချိန်', up],
+      ['Memory (MB)', st.memoryRssMb],
+      ['Maintenance', st.settings.maintenanceMode ? 'ဖွင့်ထားသည် 🛠' : 'ပိတ်ထားသည်'],
+      ['Multiplayer', st.settings.multiplayerEnabled ? 'ဖွင့်ထားသည် ⚔️' : 'ပိတ်ထားသည်']
+    ];
+    document.getElementById('statusGrid').innerHTML = cards.map(function (c) {
+      return '<div class="stat"><b>' + esc(c[1]) + '</b><span>' + esc(c[0]) + '</span></div>';
+    }).join('');
+    serverSettings = st.settings; renderSettingsButtons();
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function exportPlayersCsv() {
+  if (!confirm('ကစားသမားစာရင်း CSV download လုပ်မလား?')) return;
+  fetch('/api/admin/export/players.csv', {
+    headers: { 'Authorization': 'Bearer ' + token }
+  }).then(function (res) {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.blob();
+  }).then(function (blob) {
+    if (window.FixMasterAdmin && window.FixMasterAdmin.saveCsv) {
+      return blob.text().then(function (text) {
+        window.FixMasterAdmin.saveCsv('fixmaster-players.csv', text);
+        showMsg('CSV download ပြီးပါပြီ။', true);
+      });
+    }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'fixmaster-players.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    showMsg('CSV download ပြီးပါပြီ။', true);
+  }).catch(function (e) { showMsg(e.message, false); });
+}
 </script>
 </body>
 </html>
