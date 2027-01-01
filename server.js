@@ -13,6 +13,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const multiplayer = require('./multiplayer');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -3860,6 +3861,19 @@ app.get('/api/health', (req, res) => {
 });
 app.get('/health', (req, res) => res.json({ ok: true }));
 
+// In-game resource packs (HD textures / 3D models / audio / tutorials).
+// Manifest lives in resource-manifest.json next to server.js and is
+// updated whenever packs are re-hosted; sizes are exact bytes.
+app.get('/api/resources/manifest', (req, res) => {
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, 'resource-manifest.json'), 'utf8');
+    const manifest = JSON.parse(raw);
+    res.json({ ok: true, gameName: 'FixMaster', ...manifest });
+  } catch (e) {
+    res.json({ ok: true, gameName: 'FixMaster', version: '1.0.0', packs: [] });
+  }
+});
+
 app.post('/api/register', authRateLimit, asyncHandler(async (req, res) => {
   const body = req.body || {};
   const name = String(body.name || '').trim().slice(0, 60);
@@ -5908,6 +5922,7 @@ app.get('/api/phone-models', asyncHandler(async (req, res) => {
 app.get('/api/leaderboard', asyncHandler(async (req, res) => {
   const me = await playerFromReq(req);
   const rows = await store.allPlayersForLeaderboard();
+  const rankMap = await multiplayer.ranksForPlayers(rows.map((p) => p.id));
   const players = rows.filter((p) => !Number(p.disabled)).map((p) => {
     const prog = progressOf({ ...p, best: '{}', gold_coins: 0, rep: 5, upgrades: '{}' });
     return {
@@ -5920,6 +5935,7 @@ app.get('/api/leaderboard', asyncHandler(async (req, res) => {
       totalStars: prog.totalStars,
       completed: prog.completed,
       level: Math.min(TOTAL_LEVELS, prog.completed + 1),
+      rank: rankMap.get(Number(p.id)) || null,
       isMe: !!(me && Number(me.id) === Number(p.id)),
       _score: p.score || 0,
       updatedAt: Number(p.updated_at) || 0,
@@ -7531,7 +7547,13 @@ require('./social').registerSocialRoutes(app, {
   store, playerFromReq, requireAdmin, audit, nowMs, asyncHandler,
   actionRateOk, rateLimited, progressOf, goldCoinsOf, withPlayerLock,
   sniffImageMime, boundedInt, publicInventoryRow, publicCoinTransaction,
-  TOTAL_LEVELS,
+  TOTAL_LEVELS, rankOf: multiplayer.rankForPlayer,
+});
+
+// Multiplayer Mode (level-50 unlock) + Rank System (multiplayer.js).
+multiplayer.registerMultiplayerRoutes(app, {
+  store, playerFromReq, requireAdmin, audit, nowMs, asyncHandler,
+  actionRateOk, rateLimited, progressOf,
 });
 
 // Static game files (final game export goes in public/).

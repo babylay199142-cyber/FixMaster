@@ -99,7 +99,7 @@ function maskBanned(text) {
 function registerSocialRoutes(app, deps) {
   const { store, playerFromReq, requireAdmin, audit, nowMs, asyncHandler,
     actionRateOk, rateLimited, progressOf, goldCoinsOf, withPlayerLock,
-    sniffImageMime, publicInventoryRow } = deps;
+    sniffImageMime, publicInventoryRow, rankOf } = deps;
 
   const iso = (ms) => (ms == null ? null : new Date(Number(ms)).toISOString());
   const bodyOf = (req) => (req.body && typeof req.body === 'object' ? req.body : {});
@@ -239,6 +239,7 @@ function registerSocialRoutes(app, deps) {
       nameChangeAvailableAt,
       nameBlocked: !!Number(full && full.profile_name_blocked),
       photoBlocked: !!Number(full && full.profile_photo_blocked),
+      rank: rankOf ? await rankOf(player.id) : null,
       goldCoins: goldCoinsOf(player),
     };
   }
@@ -522,8 +523,9 @@ function registerSocialRoutes(app, deps) {
       return res.status(404).json({ ok: false, error: 'ကစားသမား မတွေ့ပါ။' });
     }
     const rel = await relationship(player.id, row.id);
-    res.json({ ok: true, profile: publicProfile(row, {
-      relationship: rel, hidePresence: rel === 'blocked_by_me' }) });
+    res.json({ ok: true, profile: { ...publicProfile(row, {
+      relationship: rel, hidePresence: rel === 'blocked_by_me' }),
+      rank: rankOf ? await rankOf(row.id) : null } });
   }));
 
   app.get('/api/players/:gameId/photo', asyncHandler(async (req, res) => {

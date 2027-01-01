@@ -86,6 +86,7 @@
       <button data-tab="social">Profile / Report / Reward</button>
       <button data-tab="phones">ဖုန်း Model များ</button>
       <button data-tab="certs">လက်မှတ်များ</button>
+      <button data-tab="multiplayer">⚔️ Multiplayer / Rank</button>
       <button data-tab="audit">မှတ်တမ်း (Audit)</button>
     </nav>
 
@@ -272,6 +273,24 @@
       </table></div>
     </section>
 
+
+    <section id="tab-multiplayer" class="tab card hidden">
+      <h2>⚔️ Multiplayer / Rank System</h2>
+      <p class="muted" id="mpAdminSummary">တင်နေပါတယ်…</p>
+      <p><button class="secondary" onclick="loadMultiplayer()">ပြန်လည်စစ်ဆေးမည်</button>
+         <button class="danger" onclick="mpSeasonReset()">Season Reset (Rank မှတ် တစ်ဝက်လျှော့)</button></p>
+      <h3>Rank ကစားသမားများ</h3>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>ကစားသမား</th><th>Rank</th><th>မှတ်</th><th>နိုင်/ရှုံး/သရေ</th><th>မှတ် ပြင်ဆင်ရန်</th></tr></thead>
+        <tbody id="mpPlayersBody"></tbody>
+      </table></div>
+      <h3>Match မှတ်တမ်း</h3>
+      <div style="overflow-x:auto"><table>
+        <thead><tr><th>ID / အချိန်</th><th>ကစားသမား A</th><th>ကစားသမား B</th><th>အဆင့်/ဖုန်း</th><th>အခြေအနေ</th><th></th></tr></thead>
+        <tbody id="mpMatchesBody"></tbody>
+      </table></div>
+    </section>
+
     <section id="tab-audit" class="tab card hidden">
       <h2>Admin လုပ်ဆောင်ချက် မှတ်တမ်း</h2>
       <div style="overflow-x:auto"><table>
@@ -325,7 +344,7 @@ function setLoggedIn(on) {
   document.getElementById('logoutBtn').classList.toggle('hidden', !on);
   if (on) { loadOverview(); loadPlayers(); loadShop(); loadEconomy();
             loadAnnouncements(); loadCerts(); loadAudit();
-            loadCoinSales(); loadAnomalies(); loadTradeMonitor(); loadPhoneModels(); loadSocial(); }
+            loadCoinSales(); loadAnomalies(); loadTradeMonitor(); loadPhoneModels(); loadSocial(); loadMultiplayer(); }
 }
 
 document.getElementById('loginBtn').onclick = function () {
@@ -961,6 +980,75 @@ function certAction(playerId, action) {
   api('POST', '/api/admin/certificates/' + playerId + '/' + action, {})
     .then(function () { showMsg('လုပ်ဆောင်ပြီးပါပြီ။', true); loadCerts(); })
     .catch(function (e) { showMsg(e.message, false); });
+}
+
+function loadMultiplayer() {
+  api('GET', '/api/admin/multiplayer/matches?limit=50').then(function (d) {
+    document.getElementById('mpAdminSummary').textContent =
+      'Season ' + d.season + ' · Queue စောင့်နေသူ ' + d.queueWaiting +
+      ' ဦး · Match မှတ်တမ်း ' + d.matches.length + ' ခု';
+    document.getElementById('mpMatchesBody').innerHTML = d.matches.map(function (m) {
+      function side(p) {
+        return esc(p.name) + '<div class="muted">' + esc(p.gameId || '') +
+          ' · Score ' + (p.score == null ? '-' : p.score) +
+          ' · ★' + (p.stars == null ? '-' : p.stars) +
+          ' · မှား ' + (p.mistakes == null ? '-' : p.mistakes) +
+          ' · ' + (p.elapsedSec == null ? '-' : p.elapsedSec + 's') +
+          ' · Rank ' + (p.pointsDelta == null ? '-' :
+            (p.pointsDelta >= 0 ? '+' : '') + p.pointsDelta) + '</div>';
+      }
+      var cancel = (m.status === 'ready' || m.status === 'playing')
+        ? '<button class="small danger" onclick="mpCancelMatch(' + m.id +
+          ')">ပယ်ဖျက်မည်</button>' : '';
+      return '<tr><td>#' + m.id + '<div class="muted">' + fmtDate(m.createdAt) +
+        '</div></td><td>' + side(m.playerA) + '</td><td>' + side(m.playerB) +
+        '</td><td>Lv ' + m.level + '<div class="muted">' +
+        esc(m.phoneLabel || '') + '</div></td><td><span class="pill">' +
+        esc(m.status) + '</span><div class="muted">' +
+        esc(m.resultReason || '') + '</div></td><td>' + cancel + '</td></tr>';
+    }).join('') || '<tr><td colspan="6" class="muted">Match မရှိသေးပါ</td></tr>';
+  }).catch(function (e) { showMsg(e.message, false); });
+  api('GET', '/api/admin/multiplayer/players').then(function (d) {
+    document.getElementById('mpPlayersBody').innerHTML = d.players.map(function (p) {
+      return '<tr><td>' + esc(p.name) + '<div class="muted">' +
+        esc(p.gameId || '') + ' · ID ' + p.id + '</div></td><td>' +
+        esc(p.rank.labelMy) + '<div class="muted">' + esc(p.rank.labelEn) +
+        '</div></td><td><b>' + p.rank.points + '</b></td><td>' +
+        p.rank.wins + '/' + p.rank.losses + '/' + p.rank.draws +
+        '</td><td><div class="row"><input id="mpPts-' + p.id +
+        '" type="number" placeholder="မှတ်အသစ်" style="min-width:90px">' +
+        '<button class="small" onclick="mpAdjustPoints(' + p.id +
+        ')">သတ်မှတ်မည်</button></div></td></tr>';
+    }).join('') || '<tr><td colspan="5" class="muted">Rank ကစားသမား မရှိသေးပါ</td></tr>';
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function mpAdjustPoints(id) {
+  var v = document.getElementById('mpPts-' + id).value;
+  if (v === '' || !isFinite(Number(v))) { showMsg('မှတ်တန်ဖိုး ထည့်ပါ', false); return; }
+  var reason = prompt('ပြင်ဆင်ရသည့် အကြောင်းရင်း (Audit မှတ်တမ်းအတွက်)', '') || '';
+  api('POST', '/api/admin/players/' + id + '/rank-points',
+    { points: Number(v), reason: reason }).then(function (d) {
+      showMsg('Rank မှတ် ' + d.beforePoints + ' → ' + d.rank.points +
+        ' ပြင်ဆင်ပြီးပါပြီ', true);
+      loadMultiplayer(); loadAudit();
+    }).catch(function (e) { showMsg(e.message, false); });
+}
+function mpSeasonReset() {
+  if (!confirm('Season အသစ် စတင်ပြီး ကစားသူအားလုံး၏ Rank မှတ်ကို တစ်ဝက် လျှော့ချပါမည်။ သေချာပါသလား?')) return;
+  api('POST', '/api/admin/multiplayer/season-reset', { confirm: true })
+    .then(function (d) {
+      showMsg('Season ' + d.before + ' → ' + d.after +
+        ' reset ပြီးပါပြီ (ကစားသမား ' + d.players + ' ဦး)', true);
+      loadMultiplayer(); loadAudit();
+    }).catch(function (e) { showMsg(e.message, false); });
+}
+function mpCancelMatch(id) {
+  if (!confirm('Match #' + id + ' ကို ပယ်ဖျက်ပါမည်။ Rank မှတ် မပြောင်းပါ။')) return;
+  api('POST', '/api/admin/multiplayer/matches/' + id + '/cancel', {})
+    .then(function () {
+      showMsg('Match #' + id + ' ပယ်ဖျက်ပြီးပါပြီ', true);
+      loadMultiplayer(); loadAudit();
+    }).catch(function (e) { showMsg(e.message, false); });
 }
 
 function loadAudit() {

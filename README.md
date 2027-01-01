@@ -503,6 +503,54 @@ no code changes. **No brand logos are used; brand/model names are for
 repair education and identification only, with no affiliation or
 endorsement by any manufacturer** (disclaimer served with the catalog).
 
+## Multiplayer Mode + Rank System (level-50 unlock)
+
+Implemented in `multiplayer.js` (tables `mp_ratings`, `mp_queue`,
+`mp_matches`, `mp_participants`, created lazily; works on SQLite and
+Postgres). Real players only — there is no bot fallback.
+
+- **Unlock gate:** contiguous completed levels >= 50, enforced server-side
+  (`403 MULTIPLAYER_LOCKED` with `completed`/`required`); the client shows
+  a lock + progress bar.
+- **Matchmaking:** `POST /api/multiplayer/queue` pairs the nearest
+  rank-points opponent; the allowed gap starts at ±200 and widens by
+  100 every 30s waited (cap 3000). Queue timeout 5 minutes, cancel via
+  `POST /api/multiplayer/queue/cancel`. One queue entry per player, never
+  self-paired, blocked pairs never match.
+- **Match:** server picks the same challenge for both (level 51-100,
+  phone model, fault seed). Ready phase (60s) -> 5s countdown -> 10-minute
+  repair window. Live opponent progress via
+  `POST /api/multiplayer/matches/:id/progress` + polling
+  `GET /api/multiplayer/matches/:id`. Rematch needs both players to agree.
+- **Scoring (server-authoritative):**
+  `score = stars*1000 + (QC pass ? 500 : 0) - mistakes*75 + timeBonus`,
+  `timeBonus = clamp(round((600 - elapsedSec) * 2), 0, 1200)` with
+  `elapsedSec` from server timestamps. Stars are capped by mistakes/QC.
+  Submits under 30s are rejected (`422 IMPLAUSIBLE_TOO_FAST`), duplicate
+  submits are idempotent, non-participants get 404, and at the deadline a
+  submitted player beats an unfinished opponent (neither submitted = draw).
+- **Rank:** 9 original tiers x 3 divisions (III/II/I) — Apprentice (0),
+  Trainee Technician (100), Skilled Technician (250), Seasoned Technician
+  (450), Expert Technician (700), Master Technician (1000), Guru
+  Technician (1400), Legendary Technician (1900), Grand FixMaster (2500).
+  Elo-style points (K=32, minimum gain 8, floor 0); beating a stronger
+  opponent pays more. Rank is shown in profile, both leaderboards and the
+  Multiplayer card. Season is stored in config; Admin can reset it
+  (points halved by default), adjust a player's points, cancel a match
+  and view match history — all audit-logged.
+- **Endpoints:** `GET /api/multiplayer/ranks|me|status|leaderboard|matches`,
+  `POST /api/multiplayer/queue`, `POST /api/multiplayer/queue/cancel`,
+  `GET /api/multiplayer/matches/:id`,
+  `POST /api/multiplayer/matches/:id/ready|progress|submit|forfeit|rematch`,
+  `GET /api/admin/multiplayer/matches|players`,
+  `POST /api/admin/players/:id/rank-points`,
+  `POST /api/admin/multiplayer/season-reset`,
+  `POST /api/admin/multiplayer/matches/:id/cancel`.
+- **Client:** Multiplayer card + VS/countdown/result overlay reusing the
+  normal level gameplay; `api()` shows a server wake-up banner after 4s
+  and auto-retries network/gateway failures twice with backoff (GETs
+  always; POSTs only when marked idempotent).
+
 ## Anti-MOD/HACK security (server-authoritative)
 
 Honest limit first: **no client can be made 100% unmoddable.** What server
@@ -565,7 +613,7 @@ this folder or in git.
 
 ```bash
 npm install
-npm test     # 442 API tests (53 smoke + 389 economy/shop/admin/coin/trade/catalog) on temp SQLite DBs
+npm test     # 754 API tests (53 smoke + 389 economy + 246 social + 66 multiplayer) on temp SQLite DBs
 npm start    # http://localhost:3000
 ```
 
