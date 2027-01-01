@@ -3751,7 +3751,7 @@ function maskPhone(phone) {
 // only their SHA-256 hash is stored (12-hour expiry), in a separate table
 // so player tokens can never access /api/admin/*.
 // ---------------------------------------------------------------------------
-const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const ADMIN_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days: owner stays logged in on his phone
 const ADMIN_MAX_FAILURES = 5;
 const ADMIN_LOCKOUT_MS = 15 * 60 * 1000;
 const adminFailures = new Map(); // ip|username -> { count, lockedUntil }

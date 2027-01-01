@@ -329,7 +329,7 @@
 
 <script>
 'use strict';
-var token = sessionStorage.getItem('prg_admin_token') || '';
+var token = localStorage.getItem('prg_admin_token') || '';
 var shopItems = [];
 var CATEGORIES = ['hand_tools','opening_heat','diagnostics','soldering_rework',
   'cleaning_safety','spare_parts','software_calibration','consumables'];
@@ -383,7 +383,7 @@ document.getElementById('loginBtn').onclick = function () {
     return res.json().catch(function () { return {}; }).then(function (data) {
       if (!res.ok) throw new Error(data.error || 'ဝင်ရောက်၍ မရပါ');
       token = data.token;
-      sessionStorage.setItem('prg_admin_token', token);
+      localStorage.setItem('prg_admin_token', token);
       showMsg('Admin ဝင်ရောက်ပြီးပါပြီ။', true);
       setLoggedIn(true);
     });
@@ -391,7 +391,7 @@ document.getElementById('loginBtn').onclick = function () {
 };
 document.getElementById('logoutBtn').onclick = function () {
   api('POST', '/api/admin/logout').catch(function () {}).then(function () {
-    token = ''; sessionStorage.removeItem('prg_admin_token');
+    token = ''; localStorage.removeItem('prg_admin_token');
     setLoggedIn(false);
   });
 };
@@ -1090,7 +1090,7 @@ function loadAudit() {
 
 if (token) {
   api('GET', '/api/admin/me').then(function () { setLoggedIn(true); })
-    .catch(function () { token = ''; sessionStorage.removeItem('prg_admin_token'); });
+    .catch(function () { token = ''; localStorage.removeItem('prg_admin_token'); });
 }
 
 function loadPlayerFull(id) {
