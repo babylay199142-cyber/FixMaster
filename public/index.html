@@ -2251,7 +2251,7 @@ function startJob(idx){
   $("resultOverlay").classList.add("hidden");
   renderSteps(); refreshHUD();
   chunkedWork([function(){ renderLevelMap(); }]);
-  if(window.Scene3D) Scene3D.newPhone(PHONE_COLORS[idx%PHONE_COLORS.length], G.fault.screen, G.fault.comp, modelFor(idx));
+  if(window.Scene3D){ Scene3D.newPhone(PHONE_COLORS[idx%PHONE_COLORS.length], G.fault.screen, G.fault.comp, modelFor(idx)); if(Scene3D.setRequiredTool) Scene3D.setRequiredTool(null); }
   fxFaultIntro(); startAmbience();
   startTimer();
   useEquippedItems();
@@ -2391,7 +2391,7 @@ function stageToolPart(){
     addScore(match?250:150);
     feedback("✅ <b>မှန်ကန်ပါတယ်!</b> "+(match?"ဖောက်သည်လိုအပ်ချက်နှင့်ပါ ကိုက်ညီလို့ ဆုအမှတ် ပိုရပါတယ်။":"ပစ္စည်းမှန်သော်လည်း အရည်အသွေးရွေးချယ်မှုက ဖောက်သည်လိုအပ်ချက်နှင့် မကိုက်ပါ။"),"good");
     sndGood(); fxEvent("toolOk"); $("confirmBtn").disabled=true;
-    if(window.Scene3D) Scene3D.flipToBack();
+    if(window.Scene3D){ Scene3D.flipToBack(); if(Scene3D.setRequiredTool) Scene3D.setRequiredTool(G.fault.tool); }
     setTimeout(nextStage,1400);
   };
 }
@@ -2399,6 +2399,7 @@ function stageToolPart(){
 /* ---- Stage 3: screw memory ---- */
 var SCREW_POS=[[16,10],[84,10],[16,38],[84,38],[16,66],[84,66],[16,90],[84,90]];
 function stageScrews(){
+  if(window.Scene3D&&Scene3D.setRequiredTool) Scene3D.setRequiredTool("screw");
   var p=jobParams(G.jobIndex), count=p.screws;
   setStageTitle("🔩 အဆင့် ၃ · ဝက်အူဖြုတ်ခြင်း","လင်းပြသော အစီအစဉ်ကို မှတ်ထားပါ");
   $("panel").innerHTML =
@@ -2466,6 +2467,7 @@ function stageScrews(){
 
 /* ---- Stage 4: connectors ---- */
 function stageConnectors(){
+  if(window.Scene3D&&Scene3D.setRequiredTool) Scene3D.setRequiredTool("tweezer");
   var p=jobParams(G.jobIndex), count=p.conns;
   setStageTitle("🔌 အဆင့် ၄ · ကြိုးချိတ်ဆက်ခြင်း","အတွင်းပိုင်း အစိတ်အပိုင်းများကို ကြည့်ပါ");
   var items=shuffle(CONN_POOL).slice(0,count);
@@ -2794,6 +2796,21 @@ window.Scene3D = (function(){
   var scene=new THREE.Scene();
   scene.background=new THREE.Color(0x0a101d);
   scene.fog=new THREE.Fog(0x0a101d,18,34);
+  /* procedural environment reflections for glass/metal realism (cheap, no HDR file) */
+  (function(){
+    var faces=[];
+    for(var fi=0;fi<6;fi++){
+      var c=document.createElement("canvas"); c.width=c.height=64;
+      var x=c.getContext("2d"), g=x.createLinearGradient(0,0,0,64);
+      g.addColorStop(0,fi===2?"#fff7e0":"#bcd7ff"); g.addColorStop(0.55,"#3a4a63"); g.addColorStop(1,"#14100c");
+      x.fillStyle=g; x.fillRect(0,0,64,64);
+      x.fillStyle="rgba(255,244,214,.95)"; x.fillRect(10,6,20,10);
+      faces.push(c);
+    }
+    var envTex=new THREE.CubeTexture(faces);
+    envTex.needsUpdate=true;
+    scene.environment=envTex;
+  })();
   var camera=new THREE.PerspectiveCamera(42,1.6,0.1,100);
   var cam={theta:0.35,phi:0.92,radius:10.5,tTheta:0.35,tPhi:0.92,tRadius:10.5};
   var camTarget=new THREE.Vector3(0,0.35,0);
@@ -3128,13 +3145,13 @@ window.Scene3D = (function(){
 
   /* ---------- the phone ---------- */
   var phone=new THREE.Group(); phone.position.set(0,0.24,0); phone.rotation.x=-Math.PI/2; scene.add(phone);
-  var frameMat=std(phoneColor,0.28,0.85);
-  var body=slab(2.25,4.65,0.2,0.3,frameMat); phone.add(body);
-  var screenMat=new THREE.MeshStandardMaterial({roughness:0.16,metalness:0.1,emissive:0xffffff,emissiveIntensity:0.62});
-  var screenMesh=new THREE.Mesh(new THREE.ShapeGeometry(roundedShape(2.04,4.42,0.24),6),screenMat);
+  var frameMat=new THREE.MeshPhysicalMaterial({color:phoneColor,roughness:0.32,metalness:0.85,clearcoat:0.5,clearcoatRoughness:0.25,envMapIntensity:1.1});
+  var body=slab(2.15,4.66,0.16,0.26,frameMat); /* real 19.5:9 proportions, slim frame */ phone.add(body);
+  var screenMat=new THREE.MeshPhysicalMaterial({roughness:0.12,metalness:0.05,clearcoat:1,clearcoatRoughness:0.08,emissive:0xffffff,emissiveIntensity:0.62,envMapIntensity:1.2});
+  var screenMesh=new THREE.Mesh(new THREE.ShapeGeometry(roundedShape(1.98,4.48,0.22),6),screenMat);
   screenMesh.position.z=0.115; phone.add(screenMesh);
-  var glass=new THREE.Mesh(new THREE.ShapeGeometry(roundedShape(2.04,4.42,0.24),6),
-    new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.07,roughness:0.05,metalness:0.4}));
+  var glass=new THREE.Mesh(new THREE.ShapeGeometry(roundedShape(1.98,4.48,0.22),6),
+    new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:0.06,roughness:0.04,metalness:0,clearcoat:1,envMapIntensity:1.6}));
   glass.position.z=0.125; phone.add(glass);
   var punch=cyl(0.055,0.055,0.02,std(0x020617,0.15,0.6),0,2.02,0.13,phone); punch.rotation.x=Math.PI/2;
   /* side buttons */
@@ -3142,6 +3159,22 @@ window.Scene3D = (function(){
   box(0.05,0.4,0.1,std(0x94a3b8,0.3,0.9),1.14,0.12,0,phone);
   /* charging port slot */
   box(0.42,0.06,0.12,std(0x020617,0.4,0.5),0,-2.33,0,phone);
+  /* realistic details: earpiece, speaker grille, USB-C oval, SIM tray, antenna lines */
+  box(0.5,0.045,0.02,std(0x0b1220,0.5,0.6),0,2.26,0.1,phone);
+  for(var sg=0;sg<6;sg++){
+    var sgh=cyl(0.032,0.032,0.03,std(0x0b1220,0.6,0.4),0.42+sg*0.11,-2.335,0,phone,10);
+  }
+  var usbc=cyl(0.09,0.09,0.05,std(0x020617,0.35,0.7),0,-2.335,0,phone,18);
+  usbc.scale.set(2.1,1,0.75);
+  box(0.3,0.035,0.08,std(0x334155,0.4,0.8),0,-2.335,0,phone);
+  box(0.03,0.72,0.09,std(0x94a3b8,0.35,0.9),-1.09,1.35,0,phone); /* SIM tray */
+  var simHole=cyl(0.028,0.028,0.04,std(0x0b1220,0.6,0.4),-1.1,1.62,0,phone,10);
+  simHole.rotation.z=Math.PI/2;
+  [-0.72,0.72].forEach(function(ax){
+    box(0.05,0.03,0.17,std(0xd7dde6,0.5,0.4),ax,2.335,0,phone);
+    box(0.05,0.03,0.17,std(0xd7dde6,0.5,0.4),ax,-2.335,0,phone);
+  });
+  box(0.05,0.34,0.09,std(0x94a3b8,0.3,0.9),-1.09,0.55,0,phone); /* extra side key */
 
   /* internals (back side, local -z) */
   var inner=new THREE.Group(); phone.add(inner);
@@ -3215,10 +3248,23 @@ window.Scene3D = (function(){
     var rib=new THREE.Mesh(new THREE.PlaneGeometry(0.34,0.8),std(0xb45309,0.55,0.3,{side:THREE.DoubleSide}));
     rib.position.set(r[0],r[1],-0.14); rib.rotation.y=Math.PI; rib.rotation.z=r[2]; inner.add(rib);
   });
+  /* internal realism: shield can vents, connector pin rows, coil, flex labels */
+  var shield=box(0.8,0.62,0.05,std(0xb6bfcc,0.34,0.92),-0.5,1.72,-0.19,inner);
+  for(var vh=0;vh<12;vh++){
+    var vhole=cyl(0.028,0.028,0.02,std(0x4b5563,0.5,0.7),-0.78+(vh%4)*0.19,1.56+Math.floor(vh/4)*0.17,-0.225,inner,8);
+    vhole.rotation.x=Math.PI/2;
+  }
+  for(var pin=0;pin<14;pin++){
+    box(0.035,0.09,0.025,std(0xfbbf24,0.28,0.95),-0.85+pin*0.075,0.18,-0.2,inner);
+  }
+  var coil=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.07,10,22),std(0xb45309,0.35,0.95));
+  coil.position.set(0.72,1.78,-0.19); coil.castShadow=true; inner.add(coil);
+  box(0.5,0.16,0.04,std(0x111827,0.45,0.5),0.62,0.28,-0.19,inner);
+  box(0.34,0.1,0.04,std(0x1f2937,0.45,0.5),-0.68,-1.55,-0.19,inner);
   /* back cover + camera deco */
   var cover=new THREE.Group(); cover.position.z=-0.24; phone.add(cover);
-  var coverMat=std(phoneColor,0.24,0.7);
-  var coverMesh=slab(2.2,4.6,0.07,0.3,coverMat); cover.add(coverMesh);
+  var coverMat=new THREE.MeshPhysicalMaterial({color:phoneColor,roughness:0.22,metalness:0.35,clearcoat:1,clearcoatRoughness:0.12,envMapIntensity:1.25});
+  var coverMesh=slab(2.1,4.62,0.06,0.26,coverMat); cover.add(coverMesh);
   var deco=slab(0.95,0.95,0.05,0.22,std(0x111827,0.3,0.7));
   deco.position.set(-0.52,1.72,-0.05); cover.add(deco);
   [[-0.72,1.92],[-0.32,1.92],[-0.72,1.52]].forEach(function(p){
@@ -3246,6 +3292,8 @@ window.Scene3D = (function(){
   var brandCam=new THREE.Group(); brandCam.position.z=-0.1; cover.add(brandCam);
   var portMesh=box(0.34,0.07,0.13,std(0x020617,0.4,0.5),0,-2.34,0,phone);
   function lensAt(x,y,r,parent){
+    var ringM=new THREE.Mesh(new THREE.TorusGeometry(r*1.02,r*0.16,8,24),std(0xc7cedb,0.28,0.95));
+    ringM.position.set(x,y,-0.045); ringM.castShadow=true; (parent||brandCam).add(ringM);
     var l=cyl(r,r*1.12,0.08,std(0x020617,0.15,0.7),x,y,0,parent||brandCam);
     l.rotation.x=Math.PI/2;
     var g=cyl(r*0.58,r*0.58,0.03,new THREE.MeshStandardMaterial({color:0x1e40af,roughness:0.05,metalness:0.4,emissive:0x1d4ed8,emissiveIntensity:0.5}),x,y,-0.05,parent||brandCam);
@@ -3532,6 +3580,302 @@ window.Scene3D = (function(){
     }
   };
 
+
+  /* ============================================================
+     Workbench tools: pickable, named, usable on the phone.
+     Root cause of the old bug: bench props were decorative only —
+     no raycast/pickup logic existed, so nothing could be taken.
+     ============================================================ */
+  var steelMat=std(0xd7dde6,0.32,0.92), darkSteel=std(0x8b95a5,0.38,0.9),
+      blackPlastic=std(0x1c2431,0.55,0.25), rubberMat=std(0x11151d,0.85,0.05);
+  function gripRings(parent,y,r,color){
+    for(var i=0;i<4;i++){
+      var ring=new THREE.Mesh(new THREE.TorusGeometry(r,0.018,6,18),std(color,0.6,0.2));
+      ring.rotation.x=Math.PI/2; ring.position.y=y+i*0.11; ring.castShadow=true; parent.add(ring);
+    }
+  }
+  function labelTex(lines,bg,fg){
+    return makeTex(256,128,function(x,w,h){
+      x.fillStyle=bg; x.fillRect(0,0,w,h);
+      x.fillStyle=fg; x.textAlign="center";
+      lines.forEach(function(t,i){ x.font="900 "+(i?26:34)+"px monospace"; x.fillText(t,w/2,52+i*40); });
+    });
+  }
+  var benchTools=[], toolHitMeshes=[], heldTool=null, requiredToolId=null, toolDrag=null, hoverTool=null;
+  var toolLabel=document.createElement("div");
+  toolLabel.id="toolLabel";
+  toolLabel.style.cssText="position:fixed;z-index:60;pointer-events:none;background:rgba(8,15,30,.92);color:#fde68a;border:1px solid rgba(251,191,36,.65);border-radius:10px;padding:6px 12px;font:700 15px sans-serif;transform:translate(-50%,-130%);display:none;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.45)";
+  document.body.appendChild(toolLabel);
+  var heldChip=document.createElement("div");
+  heldChip.id="heldToolChip";
+  heldChip.style.cssText="position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:60;pointer-events:none;background:rgba(8,15,30,.9);color:#e0f2fe;border:1px solid rgba(56,189,248,.7);border-radius:999px;padding:7px 16px;font:700 15px sans-serif;display:none;white-space:nowrap";
+  document.body.appendChild(heldChip);
+  var reqRing=new THREE.Mesh(new THREE.TorusGeometry(0.62,0.035,8,36),
+    new THREE.MeshBasicMaterial({color:0xfbbf24,transparent:true,opacity:0.9}));
+  reqRing.rotation.x=Math.PI/2; reqRing.position.y=0.05; reqRing.visible=false; scene.add(reqRing);
+  function toolName(t){
+    var lang=window.__lang||"my";
+    return lang==="my" ? (t.nameMy+" · "+t.nameEn) : (t.nameEn+" · "+t.nameMy);
+  }
+  function showToolLabel(t,x,y){
+    toolLabel.textContent=toolName(t);
+    if(x!==undefined){ toolLabel.style.left=x+"px"; toolLabel.style.top=y+"px"; }
+    toolLabel.style.display="block";
+  }
+  function hideToolLabel(){ toolLabel.style.display="none"; }
+  function updateHeldChip(){
+    if(heldTool){
+      heldChip.textContent="✋ "+toolName(heldTool);
+      heldChip.style.display="block";
+    }else heldChip.style.display="none";
+  }
+  document.addEventListener("fm-lang",function(){
+    updateHeldChip();
+    if(hoverTool) toolLabel.textContent=toolName(hoverTool);
+    if(heldTool) toolLabel.textContent=toolName(heldTool);
+  });
+  function registerTool(group,id,gameId,nameMy,nameEn){
+    group.userData.toolId=id; group.userData.gameId=gameId||id;
+    group.userData.nameMy=nameMy; group.userData.nameEn=nameEn;
+    group.userData.homePos=group.position.clone();
+    group.userData.homeRot=group.rotation.clone();
+    group.userData.homeScale=group.scale.clone();
+    var t={group:group,id:id,gameId:gameId||id,nameMy:nameMy,nameEn:nameEn,
+      homePos:group.position.clone(),homeRot:group.rotation.clone(),target:null,busy:false};
+    group.traverse(function(m){ if(m.isMesh){ m.userData.toolRef=t; toolHitMeshes.push(m); } });
+    benchTools.push(t);
+    return t;
+  }
+  /* --- register existing bench props --- */
+  driver.position.set(-3.05,0.16,1.55); driver.rotation.set(0,0.65,Math.PI/2);
+  registerTool(driver,"screwdriver","screw","ဝက်အူလှည့် (Phillips PH000)","Screwdriver PH000");
+  twee.position.set(2.95,0.08,-1.7);
+  registerTool(twee,"tweezers","tweezer","ညှပ် (ESD Tweezers)","ESD Tweezers");
+  gun.position.set(-3.35,0.34,-1.5);
+  registerTool(gun,"heatgun","heat","အပူပေးသေနတ် (Heat Gun)","Heat Gun");
+  meter.position.set(3.35,0.15,-0.45);
+  registerTool(meter,"multimeter","multi","မီတာစမ်းသပ်စက်","Multimeter");
+  tray.position.set(3.3,0.06,1.6);
+  registerTool(tray,"magtray",null,"သံလိုက်ဝက်အူဖျာ","Magnetic Screw Tray");
+  /* --- extra screwdrivers: Pentalobe + Tri-point --- */
+  function makeDriver(color,x,z,rot,id,nameMy,nameEn){
+    var g=new THREE.Group(); g.position.set(x,0.16,z); g.rotation.set(0,rot,Math.PI/2); scene.add(g);
+    cyl(0.12,0.145,0.9,std(color,0.42,0.25),0,0,0,g);
+    gripRings(g,-0.28,0.135,0x111827);
+    cyl(0.05,0.05,0.22,steelMat,0,0.55,0,g);
+    cyl(0.032,0.032,0.85,steelMat,0,1.05,0,g);
+    cyl(0.05,0.018,0.15,darkSteel,0,1.54,0,g);
+    registerTool(g,id,"screw",nameMy,nameEn);
+    return g;
+  }
+  makeDriver(0x2563eb,-2.75,1.95,0.9,"pentalobe","ဝက်အူလှည့် (Pentalobe P2)","Pentalobe P2 Driver");
+  makeDriver(0xdc2626,-3.35,1.15,0.45,"tripoint","ဝက်အူလှည့် (Tri-point Y000)","Tri-point Y000 Driver");
+  /* --- suction cup + opening picks + spudger + pry --- */
+  var suction=new THREE.Group(); suction.position.set(-2.85,0.1,0.55); scene.add(suction);
+  var cup=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.42,0.16,24),rubberMat);
+  cup.castShadow=true; suction.add(cup);
+  cyl(0.07,0.07,0.3,steelMat,0,0.2,0,suction);
+  var sRing=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.035,8,20),steelMat);
+  sRing.position.y=0.42; sRing.castShadow=true; suction.add(sRing);
+  registerTool(suction,"suction","heat","စုပ်ခွက် (Suction Cup)","Suction Cup");
+  var picks=new THREE.Group(); picks.position.set(-2.8,0.06,-0.35); picks.rotation.y=0.5; scene.add(picks);
+  [0xf59e0b,0x22d3ee,0xfb7185].forEach(function(c,i){
+    var p=slab(0.42,0.62,0.025,0.14,std(c,0.5,0.1));
+    p.rotation.x=-Math.PI/2; p.position.set(i*0.16-0.16,0.02+i*0.03,i*0.1-0.1); picks.add(p);
+  });
+  registerTool(picks,"picks","tweezer","ဖွင့်ချပ် (Opening Picks)","Opening Picks");
+  var spudger=new THREE.Group(); spudger.position.set(2.8,0.09,0.75); spudger.rotation.y=-0.7; scene.add(spudger);
+  var spBody=box(0.14,0.05,1.35,std(0x0ea5e9,0.45,0.15),0,0,0,spudger);
+  var spTip=box(0.2,0.035,0.34,std(0x38bdf8,0.4,0.15),0,0,0.82,spudger); spTip.rotation.x=0.18;
+  var spHook=cyl(0.03,0.015,0.3,steelMat,0,0.05,-0.8,spudger); spHook.rotation.x=Math.PI/2.4;
+  registerTool(spudger,"spudger","tweezer","ပလတ်စတစ်ဖွင့်တံ (Spudger)","Spudger");
+  var pry=new THREE.Group(); pry.position.set(2.95,0.09,1.15); pry.rotation.y=-1.05; scene.add(pry);
+  box(0.16,0.045,1.15,steelMat,0,0,0,pry);
+  var pryTip=box(0.24,0.03,0.3,darkSteel,0,0.03,0.7,pry); pryTip.rotation.x=-0.22;
+  cyl(0.09,0.1,0.42,std(0x7c3aed,0.5,0.2),0,0,-0.72,pry).rotation.x=Math.PI/2;
+  registerTool(pry,"pry","tweezer","သတ္တုဖွင့်တံ (Metal Pry Tool)","Metal Pry Tool");
+  /* --- soldering station + iron --- */
+  var solderSt=new THREE.Group(); solderSt.position.set(-3.45,0,-0.75); solderSt.rotation.y=0.55; scene.add(solderSt);
+  box(1.15,0.85,1.0,std(0x273449,0.45,0.5),0,0.43,0,solderSt);
+  var solderScreen=new THREE.Mesh(new THREE.PlaneGeometry(0.72,0.34),
+    new THREE.MeshStandardMaterial({map:labelTex(["350°C","SOLDER"],"#082f2e","#5eead4"),emissive:0xffffff,emissiveMap:labelTex(["350°C","SOLDER"],"#082f2e","#5eead4"),emissiveIntensity:0.55,roughness:0.3}));
+  solderScreen.position.set(0,0.58,0.51); solderSt.add(solderScreen);
+  cyl(0.14,0.14,0.1,blackPlastic,-0.32,0.2,0.52,solderSt).rotation.x=Math.PI/2;
+  cyl(0.09,0.09,0.1,std(0xdc2626,0.5,0.2),0.3,0.2,0.52,solderSt).rotation.x=Math.PI/2;
+  var iron=new THREE.Group(); iron.position.set(0.85,0.32,0.25); iron.rotation.z=-0.7; solderSt.add(iron);
+  cyl(0.075,0.09,0.62,std(0x1d4ed8,0.45,0.25),0,0,0,iron);
+  cyl(0.035,0.035,0.5,steelMat,0,0.55,0,iron);
+  cyl(0.045,0.008,0.22,std(0xf59e0b,0.3,0.95),0,0.9,0,iron);
+  var ironStand=cyl(0.2,0.24,0.4,darkSteel,0.95,0.2,0.25,solderSt);
+  registerTool(solderSt,"solderstation","solder","ခဲဂဟေစက် (Soldering Station)","Soldering Station");
+  /* --- microscope --- */
+  var scope=new THREE.Group(); scope.position.set(3.55,0,-1.95); scope.rotation.y=-0.5; scene.add(scope);
+  box(1.25,0.16,1.5,blackPlastic,0,0.08,0,scope);
+  box(0.95,0.07,1.1,std(0x334155,0.4,0.7),0,0.2,0.08,scope);
+  cyl(0.09,0.09,1.7,steelMat,0,1.0,-0.55,scope);
+  var scopeHead=box(0.62,0.55,0.95,std(0xe5e7eb,0.35,0.4),0,1.72,-0.15,scope); scopeHead.rotation.x=0.35;
+  [-0.18,0.18].forEach(function(off){
+    var eye=cyl(0.11,0.13,0.42,blackPlastic,off,1.98,0.28,scope); eye.rotation.x=0.85;
+    var lens=cyl(0.085,0.085,0.03,std(0x1d4ed8,0.08,0.6),off,2.12,0.42,scope); lens.rotation.x=0.85;
+  });
+  var objective=cyl(0.17,0.2,0.5,darkSteel,0,1.32,0.12,scope);
+  var scopeLight=new THREE.Mesh(new THREE.TorusGeometry(0.24,0.045,8,24),
+    new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xfde68a,emissiveIntensity:1.6}));
+  scopeLight.rotation.x=Math.PI/2; scopeLight.position.set(0,1.08,0.12); scope.add(scopeLight);
+  registerTool(scope,"microscope",null,"အဏုကြည့်မှန်ပြောင်း (Microscope)","Stereo Microscope");
+  /* --- DC power supply --- */
+  var dcpsu=new THREE.Group(); dcpsu.position.set(-3.6,0,-2.15); dcpsu.rotation.y=0.42; scene.add(dcpsu);
+  box(1.5,0.95,1.15,std(0x2b3648,0.42,0.55),0,0.48,0,dcpsu);
+  var dcTex=labelTex(["4.20 V","1.85 A"],"#1a0505","#f87171");
+  var dcScreen=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.44),
+    new THREE.MeshStandardMaterial({map:dcTex,emissive:0xffffff,emissiveMap:dcTex,emissiveIntensity:0.6,roughness:0.3}));
+  dcScreen.position.set(0,0.66,0.58); dcpsu.add(dcScreen);
+  [-0.42,0,0.42].forEach(function(off,i){
+    cyl(0.11,0.11,0.1,blackPlastic,off,0.24,0.58,dcpsu).rotation.x=Math.PI/2;
+  });
+  cyl(0.07,0.07,0.12,std(0xdc2626,0.45,0.3),0.58,0.66,0.58,dcpsu).rotation.x=Math.PI/2;
+  cyl(0.07,0.07,0.12,blackPlastic,0.58,0.42,0.58,dcpsu).rotation.x=Math.PI/2;
+  registerTool(dcpsu,"dcpsu","multi","DC ပါဝါပေးစက်","DC Power Supply");
+  /* --- separator / hot plate --- */
+  var separator=new THREE.Group(); separator.position.set(1.95,0,-2.25); separator.rotation.y=-0.12; scene.add(separator);
+  box(2.3,0.32,1.55,std(0x374151,0.4,0.65),0,0.16,0,separator);
+  box(2.05,0.06,1.3,std(0x9ca3af,0.3,0.9),0,0.35,0,separator);
+  var sepTex=labelTex(["85°C","SEPARATOR"],"#111827","#fbbf24");
+  var sepScreen=new THREE.Mesh(new THREE.PlaneGeometry(0.8,0.3),
+    new THREE.MeshStandardMaterial({map:sepTex,emissive:0xffffff,emissiveMap:sepTex,emissiveIntensity:0.5,roughness:0.3}));
+  sepScreen.position.set(-0.55,0.17,0.79); separator.add(sepScreen);
+  cyl(0.12,0.12,0.09,blackPlastic,0.55,0.17,0.79,separator).rotation.x=Math.PI/2;
+  registerTool(separator,"separator","heat","မျက်နှာပြင်ခွာစက် (Separator)","LCD Separator");
+  /* --- brush + IPA bottle --- */
+  var brushG=new THREE.Group(); brushG.position.set(1.75,0.1,2.0); brushG.rotation.y=0.85; scene.add(brushG);
+  var brushHandle=cyl(0.07,0.085,0.95,std(0x0f766e,0.5,0.2),0,0,0,brushG); brushHandle.rotation.z=Math.PI/2;
+  box(0.3,0.14,0.2,std(0xfde68a,0.8,0),0.62,0,0,brushG);
+  for(var br=0;br<5;br++) box(0.2,0.03,0.03,std(0xfef3c7,0.9,0),0.82,-0.05+br*0.025,-0.07+br*0.035,brushG);
+  var ipa=new THREE.Group(); ipa.position.set(0.55,0,0.35); brushG.add(ipa);
+  cyl(0.24,0.26,0.85,std(0xe0f2fe,0.25,0.1,{transparent:true,opacity:0.75}),0,0.43,0,ipa);
+  cyl(0.11,0.13,0.22,std(0x2563eb,0.45,0.3),0,0.95,0,ipa);
+  var ipaLabel=new THREE.Mesh(new THREE.PlaneGeometry(0.36,0.4),
+    new THREE.MeshStandardMaterial({map:labelTex(["IPA","99%"],"#eff6ff","#1d4ed8"),roughness:0.5}));
+  ipaLabel.position.set(0,0.45,0.26); ipa.add(ipaLabel);
+  registerTool(brushG,"brush","brush","သန့်ရှင်းရေးဘရပ်ရှ်နှင့် IPA ဆေးရည်","Brush + IPA Cleaner");
+  /* --- SIM ejector + kapton tape --- */
+  var simPin=new THREE.Group(); simPin.position.set(-1.7,0.07,2.05); simPin.rotation.y=0.35; scene.add(simPin);
+  var pinRing=new THREE.Mesh(new THREE.TorusGeometry(0.17,0.03,8,22),steelMat);
+  pinRing.rotation.x=Math.PI/2; pinRing.castShadow=true; simPin.add(pinRing);
+  var pinShaft=cyl(0.022,0.022,0.85,steelMat,0.55,0,0,simPin); pinShaft.rotation.z=Math.PI/2;
+  registerTool(simPin,"simejector",null,"SIM ထုတ်အပ် (SIM Ejector)","SIM Ejector Pin");
+  var kapton=new THREE.Group(); kapton.position.set(-2.15,0.22,1.95); scene.add(kapton);
+  var tapeRoll=new THREE.Mesh(new THREE.TorusGeometry(0.3,0.17,12,28),std(0xb45309,0.42,0.35));
+  tapeRoll.rotation.x=Math.PI/2; tapeRoll.castShadow=true; kapton.add(tapeRoll);
+  var tapeTail=box(0.55,0.02,0.3,std(0xd97706,0.45,0.3,{transparent:true,opacity:0.85}),0.55,-0.14,0.1,kapton);
+  tapeTail.rotation.y=-0.4;
+  registerTool(kapton,"kapton",null,"Kapton အပူခံတိပ်","Kapton Tape");
+  /* --- pickup / use logic --- */
+  var toolRay=new THREE.Raycaster(), toolPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-0.85);
+  function pointerNDC(e){
+    var rect=canvas.getBoundingClientRect();
+    return new THREE.Vector2(((e.clientX-rect.left)/rect.width)*2-1,
+      -((e.clientY-rect.top)/rect.height)*2+1);
+  }
+  function pickToolAt(e){
+    toolRay.setFromCamera(pointerNDC(e),camera);
+    var hits=toolRay.intersectObjects(toolHitMeshes,false);
+    return hits.length ? hits[0].object.userData.toolRef : null;
+  }
+  function planePoint(e){
+    toolRay.setFromCamera(pointerNDC(e),camera);
+    var p=new THREE.Vector3();
+    return toolRay.ray.intersectPlane(toolPlane,p) ? p : null;
+  }
+  function setToolGlow(t,on){
+    t.group.traverse(function(m){
+      if(m.isMesh&&m.material&&m.material.emissive){
+        if(m.userData.toolBaseEmissive===undefined){
+          m.userData.toolBaseEmissive=m.material.emissive.getHex();
+          m.userData.toolBaseEmissiveI=m.material.emissiveIntensity;
+        }
+        if(on){ m.material=m.material.clone(); m.material.emissive=new THREE.Color(0xf59e0b); m.material.emissiveIntensity=0.38; }
+        else if(m.userData.toolBaseEmissive!==undefined){
+          m.material.emissive=new THREE.Color(m.userData.toolBaseEmissive);
+          m.material.emissiveIntensity=m.userData.toolBaseEmissiveI;
+        }
+      }
+    });
+  }
+  function pickUpTool(t){
+    if(heldTool&&heldTool!==t) returnToolHome(heldTool);
+    heldTool=t; t.busy=false;
+    setToolGlow(t,true);
+    updateHeldChip();
+    if(window.buzz) buzz(25);
+    if(window.sndClick) sndClick();
+  }
+  function returnToolHome(t){
+    if(heldTool===t){ heldTool=null; updateHeldChip(); }
+    setToolGlow(t,false);
+    var p0=t.group.position.clone(), r0=t.group.rotation.clone();
+    t.busy=true;
+    tween(0.55,function(k){
+      var e=ease(k);
+      t.group.position.lerpVectors(p0,t.homePos,e);
+      t.group.position.y+=Math.sin(k*Math.PI)*0.35;
+      t.group.rotation.set(r0.x+(t.homeRot.x-r0.x)*e,r0.y+(t.homeRot.y-r0.y)*e,r0.z+(t.homeRot.z-r0.z)*e);
+    },function(){ t.group.position.copy(t.homePos); t.group.rotation.copy(t.homeRot); t.busy=false; });
+  }
+  function useToolOnPhone(t){
+    if(t.busy) return;
+    t.busy=true;
+    var p0=t.group.position.clone(), r0=t.group.rotation.clone();
+    var target=new THREE.Vector3(0.55,1.05,0.35);
+    tween(0.5,function(k){
+      var e=ease(k);
+      t.group.position.lerpVectors(p0,target,e);
+      t.group.rotation.z=r0.z+( -0.9-r0.z)*e;
+    },function(){
+      var taps=0;
+      (function tap(){
+        tween(0.22,function(k){
+          t.group.position.y=1.05-Math.sin(k*Math.PI)*0.34;
+          t.group.rotation.z=-0.9+Math.sin(k*Math.PI)*0.22;
+        },function(){
+          if(window.buzz) buzz(30);
+          if(window.sndClick) sndClick();
+          if(++taps<3) tap();
+          else{
+            var ok=!requiredToolId||t.gameId===requiredToolId;
+            if(typeof toast==="function"){
+              toast(ok?("✔ "+toolName(t)):(toolName(t)+" ⚠"), ok?"good":"bad");
+            }
+            if(window.onToolUsed) window.onToolUsed(t.gameId||t.id,ok);
+            t.busy=false;
+            returnToolHome(t);
+          }
+        });
+      })();
+    });
+  }
+  api.setRequiredTool=function(id){
+    requiredToolId=id||null;
+    var t=null;
+    benchTools.forEach(function(x){ if(x.gameId===requiredToolId&&!t) t=x; });
+    if(t){
+      reqRing.position.set(t.homePos.x,0.05,t.homePos.z);
+      reqRing.visible=true;
+    }else reqRing.visible=false;
+  };
+  api.getHeldTool=function(){ return heldTool?heldTool.id:null; };
+  api.benchToolNames=function(){ return benchTools.map(function(t){ return t.nameEn; }); };
+  api.pickToolForTest=function(id){
+    var t=null; benchTools.forEach(function(x){ if(x.id===id) t=x; });
+    if(!t) return null;
+    pickUpTool(t); showToolLabel(t,innerWidth/2,innerHeight/2);
+    return {id:t.id,name:toolName(t),held:heldTool===t};
+  };
+  api.useHeldToolForTest=function(){
+    if(!heldTool) return null;
+    var id=heldTool.id; useToolOnPhone(heldTool); return id;
+  };
+
   /* ---------- interaction: full touch controls ---------- */
   var pointers=new Map(), moved=0, velTheta=0, velPhi=0, inertia=false;
   var pinchDist=0, pinchRadius=0, lastTapT=0, tapCount=0, longTimer=null, longPress=false;
@@ -3562,6 +3906,20 @@ window.Scene3D = (function(){
   canvas.addEventListener("pointerdown",function(e){
     e.preventDefault();
     try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+    /* tool pickup takes priority over camera drag */
+    var hitTool=pickToolAt(e);
+    if(hitTool&&!hitTool.busy){
+      if(heldTool===hitTool){ returnToolHome(hitTool); hideToolLabel(); return; }
+      pickUpTool(hitTool);
+      toolDrag={id:e.pointerId,tool:hitTool,moved:0,x:e.clientX,y:e.clientY};
+      showToolLabel(hitTool,e.clientX,e.clientY);
+      return;
+    }
+    if(heldTool){
+      toolDrag={id:e.pointerId,tool:heldTool,moved:0,x:e.clientX,y:e.clientY,fromHeld:true};
+      showToolLabel(heldTool,e.clientX,e.clientY);
+      return;
+    }
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     inertia=false; velTheta=0; velPhi=0;
     if(pointers.size===1){
@@ -3585,7 +3943,24 @@ window.Scene3D = (function(){
     }
   },{passive:false});
   canvas.addEventListener("pointermove",function(e){
-    if(!pointers.has(e.pointerId)) return;
+    if(toolDrag&&toolDrag.id===e.pointerId){
+      toolDrag.moved+=Math.abs(e.clientX-toolDrag.x)+Math.abs(e.clientY-toolDrag.y);
+      toolDrag.x=e.clientX; toolDrag.y=e.clientY;
+      var pp=planePoint(e);
+      if(pp) toolDrag.tool.target=pp;
+      showToolLabel(toolDrag.tool,e.clientX,e.clientY);
+      return;
+    }
+    if(!pointers.has(e.pointerId)){
+      /* hover: show tool name label */
+      if(e.pointerType==="mouse"&&!heldTool){
+        var ht=pickToolAt(e);
+        hoverTool=ht;
+        if(ht) showToolLabel(ht,e.clientX,e.clientY); else hideToolLabel();
+        canvas.style.cursor=ht?"grab":"";
+      }
+      return;
+    }
     var prev=pointers.get(e.pointerId);
     var dx=e.clientX-prev.x, dy=e.clientY-prev.y;
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -3637,8 +4012,32 @@ window.Scene3D = (function(){
       inertia=true; /* momentum after flick */
     }
   }
-  canvas.addEventListener("pointerup",function(e){ endPointer(e,false); },{passive:true});
-  canvas.addEventListener("pointercancel",function(e){ endPointer(e,true); },{passive:true});
+  function endToolDrag(e,cancelled){
+    var td=toolDrag; toolDrag=null;
+    hideToolLabel();
+    if(cancelled){ returnToolHome(td.tool); return; }
+    if(td.moved<10){
+      /* tap: keep tool held; tap on phone next to use it */
+      if(typeof toast==="function") toast("✋ "+toolName(td.tool));
+      return;
+    }
+    var pp=planePoint(e);
+    var overPhone=pp&&Math.abs(pp.x)<1.55&&Math.abs(pp.z)<2.6;
+    if(!overPhone){
+      toolRay.setFromCamera(pointerNDC(e),camera);
+      overPhone=toolRay.intersectObject(phone,true).length>0;
+    }
+    if(overPhone) useToolOnPhone(td.tool);
+    else returnToolHome(td.tool);
+  }
+  canvas.addEventListener("pointerup",function(e){
+    if(toolDrag&&toolDrag.id===e.pointerId){ endToolDrag(e,false); return; }
+    endPointer(e,false);
+  },{passive:true});
+  canvas.addEventListener("pointercancel",function(e){
+    if(toolDrag&&toolDrag.id===e.pointerId){ endToolDrag(e,true); return; }
+    endPointer(e,true);
+  },{passive:true});
   canvas.addEventListener("contextmenu",function(e){ e.preventDefault(); });
   canvas.addEventListener("wheel",function(e){
     e.preventDefault();
@@ -3710,6 +4109,17 @@ window.Scene3D = (function(){
       shakeAmp*=Math.pow(0.002,dtRaw);
     }else shakeAmp=0;
     camera.lookAt(camTarget);
+    if(heldTool&&heldTool.target&&!heldTool.busy){
+      heldTool.group.position.lerp(
+        new THREE.Vector3(heldTool.target.x,0.9,heldTool.target.z),0.35);
+    }else if(heldTool&&!heldTool.busy&&!toolDrag){
+      heldTool.group.position.y+=(0.9-heldTool.group.position.y)*0.12;
+    }
+    if(reqRing.visible){
+      var rp=1+Math.sin(t*4.2)*0.14;
+      reqRing.scale.set(rp,rp,1);
+      reqRing.material.opacity=0.65+Math.abs(Math.sin(t*4.2))*0.35;
+    }
     if(performance.now()<glitchUntil){
       screenMat.emissiveIntensity=(Math.random()<0.42)?0.07:(0.75+Math.random()*0.5);
       phone.position.x=(Math.random()-0.5)*0.055;
@@ -5064,17 +5474,47 @@ var __lang = "my";
 try{ __lang = localStorage.getItem("prg_lang") || "my"; }catch(e){}
 if(!LANGS.some(function(l){ return l.code===__lang; })) __lang = "my";
 window.__lang = __lang;
-var __dict = {}, __keys = [], __cache = {};
+var __dict = {}, __keys = [], __cache = {}, __rev = {}, __revKeys = [];
 function buildDict(){
   __dict = {}; __cache = {};
   var idx = {en:1, hi:2, zh:3, ja:4, ko:5}[__lang];
   if(idx) I18N_ROWS.forEach(function(r){ if(r[0] && r[idx]) __dict[r[0]] = r[idx]; });
+  /* Reverse map: any language's text -> Myanmar original. Icon restore
+     recreates text nodes holding the PREVIOUS language's text; without
+     this they were adopted as the original and the UI froze in that
+     language (the reported "language does not change immediately" bug). */
+  __rev = {};
+  I18N_ROWS.forEach(function(r){
+    if(!r[0]) return;
+    for(var i=1;i<r.length;i++){ if(r[i] && !__rev[r[i]]) __rev[r[i]] = r[0]; }
+  });
+  __revKeys = Object.keys(__rev).sort(function(a,b){ return b.length - a.length; });
   __keys = Object.keys(__dict).sort(function(a,b){ return b.length - a.length; });
 }
 function tr(text){
-  if(__lang === "my" || !text) return text;
+  if(!text) return text;
+  if(__lang === "my"){
+    if(__rev[text]) return __rev[text];
+    if(!/[\u1000-\u109F]/.test(text)){
+      var back=text;
+      for(var bi=0;bi<__revKeys.length;bi++){
+        var bk=__revKeys[bi];
+        if(bk.length>2 && back.indexOf(bk)!==-1) back=back.split(bk).join(__rev[bk]);
+      }
+      return back;
+    }
+    return text;
+  }
   if(__cache[text] !== undefined) return __cache[text];
   var out = text;
+  if(__rev[out] && __rev[out] !== out) out = __rev[out];
+  else if(!/[\u1000-\u109F]/.test(out)){
+    /* e.g. "🪛 Screwdriver Set" restored by icon code: map parts back */
+    for(var ri=0;ri<__revKeys.length;ri++){
+      var rk=__revKeys[ri];
+      if(rk.length>2 && out.indexOf(rk)!==-1) out=out.split(rk).join(__rev[rk]);
+    }
+  }
   if(__dict[out]) out = __dict[out];
   else{
     for(var i=0;i<__keys.length;i++){
@@ -5087,7 +5527,7 @@ function tr(text){
   __cache[text] = out;
   return out;
 }
-var __origText = new WeakMap(), __origAttr = new WeakMap(), __applying = false;
+var __origText = new WeakMap(), __origAttr = new WeakMap(), __lastApplied = new WeakMap(), __applying = false;
 function translateNode(root){
   if(!root) return;
   var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
@@ -5096,13 +5536,18 @@ function translateNode(root){
   nodes.forEach(function(n){
     if(!__origText.has(n)) __origText.set(n, n.nodeValue);
     var orig = __origText.get(n);
-    // If game code changed the text after we translated it, adopt the new original.
-    if(n.nodeValue !== orig && n.nodeValue !== tr(orig)){
-      orig = n.nodeValue;
+    // Adopt a new original only when game code really changed the text.
+    // __lastApplied guards against icon restore putting back the previous
+    // language's text and it being mistaken for a new Myanmar original
+    // (that was the icon/translation conflict freezing the old language).
+    if(n.nodeValue !== orig && n.nodeValue !== __lastApplied.get(n)){
+      orig = __rev[n.nodeValue] || n.nodeValue;
       __origText.set(n, orig);
     }
+    if(__rev[orig]){ orig = __rev[orig]; __origText.set(n, orig); }
     var t = tr(orig);
     if(n.nodeValue !== t) n.nodeValue = t;
+    __lastApplied.set(n, t);
   });
   var els = root.querySelectorAll ? root.querySelectorAll("[placeholder],[title],[aria-label]") : [];
   Array.prototype.forEach.call(els, function(el){
@@ -5124,6 +5569,16 @@ function applyLang(){
     translateNode(document.body);
     renderLangPickers();
     refreshHUD(); renderLevelMap(); updateLeaderboard();
+    if(typeof renderSteps==="function") renderSteps();
+    if(typeof renderGfxPicker==="function") renderGfxPicker();
+    if(typeof renderShop==="function") renderShop();
+    if(typeof renderInventory==="function") renderInventory();
+    if(typeof renderProfile==="function") renderProfile();
+    if(typeof renderMilestones==="function") renderMilestones();
+    if(typeof renderFriends==="function") renderFriends();
+    if(typeof renderTradeListings==="function") renderTradeListings();
+    if(typeof renderCoinPackages==="function") renderCoinPackages();
+    if(typeof renderResources==="function") renderResources();
     translateNode(document.body);
   }finally{ __applying = false; }
 }
@@ -5132,7 +5587,46 @@ function setLang(code){
   window.__lang = code;
   try{ localStorage.setItem("prg_lang", code); }catch(e){}
   applyLang();
+  document.dispatchEvent(new Event("fm-lang"));
 }
+/* Dynamic renders (panel/shop/profile/multiplayer) are produced in Myanmar;
+   translate them immediately as they appear, no reload needed. */
+(function(){
+  var pending=[], scheduled=false;
+  function excludedLang(n){
+    var el=n.nodeType===1?n:n.parentElement;
+    while(el){
+      if(el.id==="chatLog"||el.id==="emojiRow"||el.id==="custAvatar") return true;
+      if(el.classList&&(el.classList.contains("chat-msg")||el.classList.contains("fm-ic"))) return true;
+      el=el.parentElement;
+    }
+    return false;
+  }
+  new MutationObserver(function(muts){
+    if(__applying) return;
+    muts.forEach(function(mu){
+      mu.addedNodes.forEach(function(n){
+        if((n.nodeType===1||n.nodeType===3)&&!excludedLang(n)) pending.push(n);
+      });
+      if(mu.type==="characterData"&&!excludedLang(mu.target)) pending.push(mu.target);
+    });
+    if(!scheduled&&pending.length){
+      scheduled=true;
+      requestAnimationFrame(function(){
+        scheduled=false;
+        var list=pending; pending=[];
+        __applying=true;
+        try{
+          list.forEach(function(n){
+            if(!n.isConnected) return;
+            if(n.nodeType===3){ var p=n.parentElement; if(p) translateNode(p); }
+            else translateNode(n);
+          });
+        }finally{ __applying=false; }
+      });
+    }
+  }).observe(document.body,{childList:true,characterData:true,subtree:true});
+})();
 function renderLangPickers(){
   var list = $("langList"), quick = $("langQuick");
   if(list) list.innerHTML = LANGS.map(function(l){
