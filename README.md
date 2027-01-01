@@ -683,11 +683,13 @@ languages) covering at least:
   Knowledge + Mobile Mechanic Service manual (intake, estimate, QC,
   warranty, data privacy, board-level, software, safety), Settings with
   6 languages (Myanmar, English, Hindi, Chinese, Japanese, Korean),
-  graphics quality Auto/Low/Medium/High/Ultra (High default on
-  Snapdragon 680 / 8GB, Ultra selectable; DPR capped at 1.5, dynamic
-  resolution + frame pacing, 1024px shadows, particle caps 40/80/140/200),
-  phone requirements (minimum Snapdragon 665 / RAM 6GB, recommended /
-  maximum needed Snapdragon 680 / RAM 8GB), Gold Coin penalty system (damage
+  graphics quality Auto/Oppo A77s-Snapdragon 680 Smoothest/Low/Medium/
+  High/Ultra (A77s profile auto-default on Snapdragon 680 / Adreno 610 /
+  8GB: DPR<=1.25, render scale 0.85, dynamic floor 0.45, 512px shadow +
+  fake blob shadow, particle cap 80, FX DPR 1.0, no dust/confetti,
+  chunked frame-budget renders, 60fps target; Ultra selectable),
+  phone requirements (minimum Snapdragon 665 / RAM 6GB, recommended
+  Snapdragon 680 / RAM 8GB, plays smoothly on Oppo A77s), Gold Coin penalty system (damage
   compensation by phone-value tier; insufficient coins lock play for
   1 hour with Tutorial/Learning Mode only), privacy policy and
   data export/delete in Settings, certificate with the registered

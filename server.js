@@ -6126,6 +6126,8 @@ app.get('/api/content-version', asyncHandler(async (req, res) => {
     phoneRequirements: {
       minimum: { chipset: 'Snapdragon 665', ramGb: 6 },
       recommended: { chipset: 'Snapdragon 680', ramGb: 8 },
+      smoothOn: 'Oppo A77s (Snapdragon 680 / Adreno 610 / RAM 8GB)',
+      smoothProfile: 'a77s',
     },
     economy: economyManifest(),
     coinPackages: coinPackages.map(publicCoinPackage),
