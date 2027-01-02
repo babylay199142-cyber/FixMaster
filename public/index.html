@@ -1590,7 +1590,7 @@ var G = {
   jobIndex:0, stage:0, playing:false,
   mistakes:0, hintsUsed:0, timeLeft:0, timeTotal:0, timerId:null,
   fault:null, cust:null, pref:"quality", partQuality:null,
-  seq:[], seqPos:0, busy:false, account:null, mistakeLog:[], paused:false
+  seq:[], seqPos:0, busy:false, account:null, mistakeLog:[], paused:false, stageState:null, itemEffects:null
 };
 /* Phone value tiers (Gold Coin) — mirrors the server economy.
    Success pays the tier reward; damage compensation is charged by the
@@ -1672,7 +1672,7 @@ try{
   if(_ctl.muted===true) CTL.muted=true;
   if(_ctl.ambience===false) CTL.ambience=false;
 }catch(e){}
-function ctlSave(){ try{ localStorage.setItem("prg_controls", JSON.stringify(CTL)); }catch(e){} }
+function ctlSave(){ try{ localStorage.setItem("prg_controls", JSON.stringify(CTL)); }catch(e){} if(typeof scheduleSave==="function") scheduleSave(); }
 function sensMul(){ return CTL.sens==="low"?0.55:(CTL.sens==="high"?1.6:1); }
 function buzz(pattern){ if(CTL.vibrate && navigator.vibrate){ try{ navigator.vibrate(pattern); }catch(e){} } }
 /* vibration patterns: screw-tight = slight, spark = strong, success = gentle, error = strong */
@@ -2257,7 +2257,7 @@ function undoStage(){
   var sn=stageSnapshot;
   G.score=sn.score; G.mistakes=sn.mistakes; G.timeLeft=sn.timeLeft; G.hintsUsed=sn.hintsUsed;
   G.compPaid=sn.compPaid; G.severeDamage=sn.severeDamage; G.mistakeLog=sn.mistakeLog.slice();
-  G.stage=sn.stage; G.busy=false; G.paused=false;
+  G.stage=sn.stage; G.busy=false; G.paused=false; G.stageState={stage:G.stage};
   snapshotStage=-1;
   refreshHUD(); renderSteps(); updateTime();
   var fns=[stageDiagnose,stageToolPart,stageScrews,stageConnectors,stageOrder,stageQC];
@@ -2280,7 +2280,7 @@ function setStageTitle(t,s){
   if(bar){ bar.classList.remove("temp-hide"); clearTimeout(stageTitleTimer);
     stageTitleTimer=setTimeout(function(){ bar.classList.add("temp-hide"); }, 2800); }
 }
-function addScore(n){ G.score=Math.max(0,G.score+n); refreshHUD(); }
+function addScore(n){ G.score=Math.max(0,G.score+n); refreshHUD(); if(typeof scheduleSave==="function") scheduleSave(); }
 function penalize(msg, severe){
   var pen = jobParams(G.jobIndex).penaltyTime;
   G.mistakes++; addScore(-30);
@@ -2294,6 +2294,7 @@ function penalize(msg, severe){
   }
   var risk = compensationFor(G.jobIndex, severe);
   G.compPaid += Math.round(risk * 0.15);
+  if(typeof scheduleSave==="function") scheduleSave();
   toast((msg||"မှားယွင်းပါတယ်")+" · ⚠️ ပျက်စီးမှု ပေးလျော်ခ အန္တရာယ် "+money(risk)+" Gold Coin အထိ ရှိနိုင်ပါတယ်","bad");
 }
 var feedbackTimer=null;
@@ -2328,7 +2329,7 @@ function wireHint(text){
 function startJob(idx){
   if(isLocked() && !G.learningMode){ showLock(); return; }
   G.jobIndex=idx; G.compPaid=0; G.severeDamage=false; G.itemEffects=null; G.jobScoreStart=G.score; G.phoneValue=phoneValueFor(idx); G.stage=0; G.mistakes=0; G.hintsUsed=0; G.mistakeLog=[]; G.partQuality=null; G.playing=true; G.busy=false;
-  G.fault=jobFaultFor(idx);
+  G.fault=jobFaultFor(idx); G.stageState={stage:0}; if(typeof pendingRestore!=="undefined") pendingRestore=null;
   var baseCust=CUSTOMERS[idx%CUSTOMERS.length];
   G.cust={name:(idx<CUSTOMERS.length?baseCust.name:EXTRA_NAMES[idx%EXTRA_NAMES.length]),
           hue:(idx*37)%360, skin:baseCust.skin, hair:baseCust.hair, shirt:baseCust.shirt};
@@ -2356,6 +2357,7 @@ function startJob(idx){
   startTimer();
   useEquippedItems();
   stageDiagnose();
+  if(typeof scheduleSave==="function") scheduleSave();
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function startTimer(){
@@ -2378,13 +2380,14 @@ function updateTime(){
   bar.className="bar"+(pct<25?" low":"");
 }
 function nextStage(){
-  G.stage++; renderSteps(); sndGood();
+  G.stage++; G.stageState={stage:G.stage}; renderSteps(); sndGood();
   if(G.stage===1) stageToolPart();
   else if(G.stage===2) stageScrews();
   else if(G.stage===3) stageConnectors();
   else if(G.stage===4) stageOrder();
   else if(G.stage===5) stageQC();
   else finishJob();
+  if(typeof scheduleSave==="function") scheduleSave();
 }
 
 /* ---- Stage 1: diagnose ---- */
@@ -2400,6 +2403,13 @@ function stageDiagnose(){
   var similar=pool.slice(0,Math.min(pool.length,p.options+3));
   var wrong=shuffle(similar).slice(0,p.options-1);
   var opts=shuffle(wrong.concat([G.fault]));
+  var rs0=(G.stageState&&G.stageState.stage===0&&G.stageState.opts)?G.stageState:null;
+  if(rs0){
+    var restored0=rs0.opts.map(function(id){ return faultById(id); }).filter(Boolean);
+    if(restored0.length>=2 && restored0.some(function(f){return f.id===G.fault.id;})) opts=restored0;
+  }
+  G.stageState={stage:0,opts:opts.map(function(f){return f.id;}),
+    wrong:(rs0&&rs0.wrong)||[],done:!!(rs0&&rs0.done)};
   $("panel").innerHTML =
     '<div class="kicker">အဆင့် ၁ / ၆ · စဉ်းစားတွေးခေါ်မှု</div>'
     +'<h2>ဒီဖုန်းရဲ့ ချို့ယွင်းချက်က ဘာလဲ?</h2>'
@@ -2415,19 +2425,30 @@ function stageDiagnose(){
     b.onclick=function(){
       if(b.disabled) return;
       if(b.getAttribute("data-id")===G.fault.id){
-        b.classList.add("right"); addScore(200);
+        b.classList.add("right"); addScore(200); G.stageState.done=true;
+        if(typeof scheduleSave==="function") scheduleSave();
         feedback("✅ <b>မှန်ကန်ပါတယ်!</b> "+G.fault.name+" ဖြစ်ပါတယ်။ အမှတ် +၂၀၀","good");
         disableOpts(); sndMultimeter(); sndGood();
         if(window.Scene3D) Scene3D.highlightFault();
         setTimeout(nextStage,1300);
       }else{
         b.classList.add("wrong"); b.disabled=true;
+        if(G.stageState.wrong.indexOf(b.getAttribute("data-id"))<0)
+          G.stageState.wrong.push(b.getAttribute("data-id"));
         fxEvent("diagnoseWrong",b); penalize("ဒီချို့ယွင်းချက် မဟုတ်ပါ · လက္ခဏာများကို ပြန်ဖတ်ပါ");
         feedback("⚠️ <b>ထောင်ချောက်!</b> လက္ခဏာတစ်ခုတည်းကို ကြည့်ပြီး မဆုံးဖြတ်ပါနှင့်။ လက္ခဏာ ၃ ခုလုံးနှင့် တိုင်းတာချက်ကို ပေါင်းစပ်စဉ်းစားပါ။ ဆင်တူသော ချို့ယွင်းချက်များက လှည့်စားနိုင်ပါတယ်။","bad");
         feedback("❌ မဟုတ်သေးပါ။ လက္ခဏာတစ်ခုချင်းစီကို အဖြေတစ်ခုချင်းနှင့် တိုက်စစ်ကြည့်ပါ။","bad");
       }
     };
   });
+  Array.prototype.forEach.call($("opts").querySelectorAll(".opt"),function(b){
+    if(G.stageState.wrong.indexOf(b.getAttribute("data-id"))>=0){
+      b.classList.add("wrong"); b.disabled=true;
+    }
+    if(G.stageState.done && b.getAttribute("data-id")===G.fault.id)
+      b.classList.add("right");
+  });
+  if(G.stageState.done){ disableOpts(); setTimeout(nextStage,600); }
 }
 function disableOpts(){
   Array.prototype.forEach.call(document.querySelectorAll("#opts .opt"),function(b){ b.disabled=true; });
@@ -2443,6 +2464,20 @@ function stageToolPart(){
       return {name:f.part,icon:f.partIcon,price:f.price,ok:false};
     })));
   var selTool=null, selPart=null, selQ=null;
+  var rs1=(G.stageState&&G.stageState.stage===1&&G.stageState.tools)?G.stageState:null;
+  if(rs1){
+    var rt=rs1.tools.map(function(id){ return toolById(id); }).filter(Boolean);
+    if(rt.length>=2) tools=rt;
+    if(rs1.parts&&rs1.parts.length>=2) parts=rs1.parts;
+    selTool=rs1.selTool||null;
+    selPart=(rs1.selPart===null||rs1.selPart===undefined)?null:rs1.selPart;
+    selQ=rs1.selQ||null;
+  }
+  function syncStage1(done){
+    G.stageState={stage:1,tools:tools.map(function(t){return t.id;}),
+      parts:parts,selTool:selTool,selPart:selPart,selQ:selQ,done:!!done};
+    if(typeof scheduleSave==="function") scheduleSave();
+  }
   $("panel").innerHTML =
     '<div class="kicker">အဆင့် ၂ / ၆ · ရွေးချယ်မှု</div>'
     +'<h2>'+G.fault.icon+' '+G.fault.name+'</h2>'
@@ -2474,9 +2509,17 @@ function stageToolPart(){
       };
     });
   }
-  wireGroup("toolOpts",function(b){ selTool=b.getAttribute("data-id"); });
-  wireGroup("partOpts",function(b){ selPart=+b.getAttribute("data-i"); });
-  wireGroup("qOpts",function(b){ selQ=b.getAttribute("data-q"); });
+  wireGroup("toolOpts",function(b){ selTool=b.getAttribute("data-id"); syncStage1(false); });
+  wireGroup("partOpts",function(b){ selPart=+b.getAttribute("data-i"); syncStage1(false); });
+  wireGroup("qOpts",function(b){ selQ=b.getAttribute("data-q"); syncStage1(false); });
+  if(selTool) Array.prototype.forEach.call($("toolOpts").querySelectorAll(".opt"),function(b){
+    if(b.getAttribute("data-id")===selTool) b.classList.add("sel"); });
+  if(selPart!==null) Array.prototype.forEach.call($("partOpts").querySelectorAll(".opt"),function(b){
+    if(+b.getAttribute("data-i")===selPart) b.classList.add("sel"); });
+  if(selQ) Array.prototype.forEach.call($("qOpts").querySelectorAll(".opt"),function(b){
+    if(b.getAttribute("data-q")===selQ) b.classList.add("sel"); });
+  checkReady(); syncStage1(!!(rs1&&rs1.done));
+  if(rs1&&rs1.done){ $("confirmBtn").disabled=true; setTimeout(nextStage,600); }
   $("confirmBtn").onclick=function(){
     var errors=[];
     if(selTool!==G.fault.tool) errors.push("ကိရိယာ မကိုက်ညီပါ");
@@ -2486,7 +2529,7 @@ function stageToolPart(){
       feedback("❌ "+errors.join("၊ ")+"။ ⚠️ <b>ထောင်ချောက်:</b> အမည်ဆင်တူသော ကိရိယာ/အပိုပစ္စည်းများက လှည့်စားနိုင်ပါတယ်။ ချို့ယွင်းချက်က <b>"+G.fault.name+"</b> ဖြစ်တာကို သတိရပြီး လုပ်ထုံးလုပ်နည်းနှင့် တိုက်စစ်၍ ပြန်ရွေးပါ။","bad");
       return;
     }
-    G.partQuality=selQ;
+    G.partQuality=selQ; syncStage1(true);
     var match=(G.pref==="quality"&&selQ==="original")||(G.pref==="budget"&&selQ==="compatible");
     addScore(match?250:150);
     feedback("✅ <b>မှန်ကန်ပါတယ်!</b> "+(match?"ဖောက်သည်လိုအပ်ချက်နှင့်ပါ ကိုက်ညီလို့ ဆုအမှတ် ပိုရပါတယ်။":"ပစ္စည်းမှန်သော်လည်း အရည်အသွေးရွေးချယ်မှုက ဖောက်သည်လိုအပ်ချက်နှင့် မကိုက်ပါ။"),"good");
@@ -2518,10 +2561,20 @@ function stageScrews(){
     b.style.left=SCREW_POS[i][0]+"%"; b.style.top=SCREW_POS[i][1]+"%";
     b.dataset.i=i; box.appendChild(b); btns.push(b);
   }
-  G.seq=shuffle(btns.map(function(_,i){return i;}));
-  G.seqPos=0; G.busy=true;
+  var rs2=(G.stageState&&G.stageState.stage===2&&G.stageState.seq)?G.stageState:null;
+  if(rs2 && rs2.seq.length===count){
+    G.seq=rs2.seq.slice(); G.seqPos=Math.min(count,rs2.seqPos||0);
+  }else{
+    G.seq=shuffle(btns.map(function(_,i){return i;}));
+    G.seqPos=0;
+  }
+  G.busy=true;
+  function syncStage2(watched){
+    G.stageState={stage:2,seq:G.seq.slice(),seqPos:G.seqPos,watched:!!watched};
+    if(typeof scheduleSave==="function") scheduleSave();
+  }
   function playSeq(){
-    G.busy=true; G.seqPos=0;
+    G.busy=true; G.seqPos=0; syncStage2(true);
     btns.forEach(function(b){ b.classList.remove("hit","flash"); });
     Array.prototype.forEach.call($("seqDots").children,function(d){d.className="";});
     $("watchBtn").disabled=true; $("watchBtn").textContent="👀 သေချာကြည့်နေပါ…";
@@ -2537,10 +2590,20 @@ function stageScrews(){
       toast("👆 မှတ်ထားသော အစီအစဉ်အတိုင်း နှိပ်ပါ");
     }, jobParams(G.jobIndex).seqMs*(count+1));
   }
-  var watched=false;
+  var watched=!!(rs2&&rs2.watched);
+  if(watched){
+    G.busy=false;
+    for(var k2=0;k2<G.seqPos;k2++){
+      btns[G.seq[k2]].classList.add("hit");
+      $("seqDots").children[k2].className="on";
+    }
+    $("watchBtn").textContent="↻ အစီအစဉ်ကို ပြန်ကြည့်မည် (အမှတ် −"+mm(jobParams(G.jobIndex).rewatchCost)+")";
+  }
+  syncStage2(watched);
+  if(G.seqPos>=count){ G.busy=true; setTimeout(nextStage,600); }
   $("watchBtn").onclick=function(){
     if(watched) addScore(-jobParams(G.jobIndex).rewatchCost);
-    watched=true; playSeq();
+    watched=true; syncStage2(true); playSeq();
   };
   btns.forEach(function(b){
     b.onclick=function(){
@@ -2550,7 +2613,7 @@ function stageScrews(){
         b.classList.add("hit"); sndScrew();
         $("seqDots").children[G.seqPos].className="on";
         if(window.Scene3D) Scene3D.popScrew(G.seqPos);
-        G.seqPos++;
+        G.seqPos++; syncStage2(watched);
         if(G.seqPos>=count){
           G.busy=true; addScore(200);
           feedback("✅ <b>ဝက်အူအားလုံး ဖြုတ်ပြီးပါပြီ!</b> မှတ်ဉာဏ် အလွန်ကောင်းပါတယ်။ အမှတ် +၂၀၀","good");
@@ -2573,6 +2636,24 @@ function stageConnectors(){
   var items=shuffle(CONN_POOL).slice(0,count);
   var right=shuffle(items);
   var sel=null, matched=0;
+  var rs3=(G.stageState&&G.stageState.stage===3&&G.stageState.items)?G.stageState:null;
+  if(rs3){
+    var byLabel=function(l){ return CONN_POOL.filter(function(c){return c.label===l;})[0]; };
+    var ri=rs3.items.map(byLabel).filter(Boolean);
+    var rr=(rs3.right||[]).map(byLabel).filter(Boolean);
+    if(ri.length===count && rr.length===count){ items=ri; right=rr; }
+  }
+  function syncStage3(){
+    G.stageState={stage:3,
+      items:items.map(function(c){return c.label;}),
+      right:right.map(function(c){return c.label;}),
+      matched:items.filter(function(c){
+        return (rs3&&rs3.matched||[]).indexOf(c.label)>=0 ||
+          matchedLabels.indexOf(c.label)>=0;
+      }).map(function(c){return c.label;})};
+    if(typeof scheduleSave==="function") scheduleSave();
+  }
+  var matchedLabels=(rs3&&rs3.matched)?rs3.matched.slice():[];
   $("panel").innerHTML =
     '<div class="kicker">အဆင့် ၄ / ၆ · တွဲဖက်မှု</div>'
     +'<h2>ကြိုးခေါင်းများကို မှန်ကန်စွာ တွဲပါ</h2>'
@@ -2598,7 +2679,9 @@ function stageConnectors(){
       }
       if(sel.getAttribute("data-label")===b.getAttribute("data-label")){
         sel.classList.remove("sel"); sel.classList.add("matched"); b.classList.add("matched");
-        sel.disabled=true; b.disabled=true; sel=null; matched++;
+        sel.disabled=true; b.disabled=true;
+        matchedLabels.push(b.getAttribute("data-label"));
+        sel=null; matched++; syncStage3();
         addScore(60); sndConnector();
         if(window.Scene3D) Scene3D.pulseComponent();
         if(matched>=count){
@@ -2613,6 +2696,16 @@ function stageConnectors(){
       }
     };
   });
+  if(matchedLabels.length){
+    Array.prototype.forEach.call($("panel").querySelectorAll(".conn"),function(b){
+      if(matchedLabels.indexOf(b.getAttribute("data-label"))>=0){
+        b.classList.add("matched"); b.disabled=true;
+      }
+    });
+    matched=matchedLabels.length;
+    if(matched>=count) setTimeout(nextStage,600);
+  }
+  syncStage3();
 }
 
 /* ---- Stage 5: order steps ---- */
@@ -2631,6 +2724,14 @@ function stageOrder(){
   var cards=shuffle(steps.map(function(s,i){ return {text:s,ord:i}; })
     .concat(shuffle(DECOY_STEPS.slice()).slice(0,decoyCount).map(function(t){ return {text:t,ord:-1}; })));
   var pos=0;
+  var rs4=(G.stageState&&G.stageState.stage===4&&G.stageState.cards)?G.stageState:null;
+  if(rs4 && rs4.cards.length===cards.length){
+    cards=rs4.cards; pos=Math.min(steps.length,rs4.pos||0);
+  }
+  function syncStage4(){
+    G.stageState={stage:4,cards:cards,pos:pos};
+    if(typeof scheduleSave==="function") scheduleSave();
+  }
   $("panel").innerHTML =
     '<div class="kicker">အဆင့် ၅ / ၆ · အစီအစဉ်စဉ်းစားမှု</div>'
     +'<h2>ပြင်ဆင်မှုအဆင့်များကို အစီအစဉ်မှန်စွာ ရွေးပါ</h2>'
@@ -2653,7 +2754,7 @@ function stageOrder(){
       if(+b.getAttribute("data-ord")===pos){
         b.classList.add("right"); b.disabled=true;
         b.querySelector(".badge").textContent=mm(pos+1);
-        pos++; addScore(60); sndClick(); fxEvent("orderOk",b,b.textContent);
+        pos++; addScore(60); syncStage4(); sndClick(); fxEvent("orderOk",b,b.textContent);
         if(pos>=steps.length){
           feedback("✅ <b>အစီအစဉ် အားလုံး မှန်ကန်ပါတယ်!</b> ဖုန်းကို ပြန်ပိတ်ပြီး စမ်းသပ်ရန် အသင့်ဖြစ်ပါပြီ။","good");
           if(window.Scene3D) Scene3D.closePhone();
@@ -2666,6 +2767,17 @@ function stageOrder(){
       }
     };
   });
+  if(pos>0){
+    Array.prototype.forEach.call($("opts").querySelectorAll(".opt"),function(b){
+      var ord=+b.getAttribute("data-ord");
+      if(ord>=0 && ord<pos){
+        b.classList.add("right"); b.disabled=true;
+        b.querySelector(".badge").textContent=mm(ord+1);
+      }
+    });
+    if(pos>=steps.length) setTimeout(nextStage,600);
+  }
+  syncStage4();
 }
 
 /* ---- Stage 6: QC pattern ---- */
@@ -2685,10 +2797,30 @@ function stageQC(){
   wireHint("အစက်များ လင်းပြစဉ် လက်ချောင်းဖြင့် လေထဲတွင် လိုက်ဆွဲကြည့်ပါ။");
   var dots=Array.prototype.slice.call($("qcGrid").querySelectorAll(".qc-dot"));
   var pool=shuffle([0,1,2,3,4,5,6,7,8]);
-  G.seq=pool.slice(0,count); G.seqPos=0; G.busy=true;
-  var watched=false;
+  var rs5=(G.stageState&&G.stageState.stage===5&&G.stageState.seq)?G.stageState:null;
+  if(rs5 && rs5.seq.length===count){
+    G.seq=rs5.seq.slice(); G.seqPos=Math.min(count,rs5.seqPos||0);
+  }else{
+    G.seq=pool.slice(0,count); G.seqPos=0;
+  }
+  G.busy=true;
+  var watched=!!(rs5&&rs5.watched);
+  function syncStage5(w){
+    G.stageState={stage:5,seq:G.seq.slice(),seqPos:G.seqPos,watched:!!w};
+    if(typeof scheduleSave==="function") scheduleSave();
+  }
+  if(watched){
+    G.busy=false;
+    for(var k5=0;k5<G.seqPos;k5++){
+      dots[G.seq[k5]].classList.add("hit");
+      $("seqDots").children[k5].className="on";
+    }
+    $("watchBtn").textContent="↻ ပုံစံကို ပြန်ကြည့်မည် (အမှတ် −"+mm(jobParams(G.jobIndex).rewatchCost)+")";
+  }
+  syncStage5(watched);
+  if(G.seqPos>=count){ G.busy=true; setTimeout(finishJob,600); }
   function playSeq(){
-    G.busy=true; G.seqPos=0;
+    G.busy=true; G.seqPos=0; syncStage5(true);
     dots.forEach(function(d){ d.classList.remove("hit","flash"); });
     Array.prototype.forEach.call($("seqDots").children,function(d){d.className="";});
     $("watchBtn").disabled=true; $("watchBtn").textContent="👀 သေချာကြည့်နေပါ…";
@@ -2704,7 +2836,7 @@ function stageQC(){
       toast("👆 မှတ်ထားသော ပုံစံအတိုင်း နှိပ်ပါ");
     },jobParams(G.jobIndex).seqMs*(count+1));
   }
-  $("watchBtn").onclick=function(){ if(watched) addScore(-jobParams(G.jobIndex).rewatchCost); watched=true; playSeq(); };
+  $("watchBtn").onclick=function(){ if(watched) addScore(-jobParams(G.jobIndex).rewatchCost); watched=true; syncStage5(true); playSeq(); };
   dots.forEach(function(d){
     d.onclick=function(){
       if(G.busy||!watched){ toast("အရင်ဆုံး ပုံစံကို ကြည့်ပါ"); return; }
@@ -2712,7 +2844,7 @@ function stageQC(){
       if(idx===G.seq[G.seqPos]){
         d.classList.add("hit"); beep(440+idx*55,.14,"sine",.11);
         $("seqDots").children[G.seqPos].className="on";
-        G.seqPos++;
+        G.seqPos++; syncStage5(watched);
         if(G.seqPos>=count){
           G.busy=true; addScore(250);
           feedback("🎉 <b>စမ်းသပ်မှု အောင်မြင်ပါတယ်!</b> ဖုန်း အပြည့်အဝ ပြန်ကောင်းသွားပါပြီ။","good");
@@ -2735,7 +2867,10 @@ function finishJob(){
     return;
   }
   clearInterval(G.timerId);
-  G.playing=false; G.stage=6; renderSteps();
+  G.playing=false; G.stage=6; G.stageState=null;
+  if(typeof pendingRestore!=="undefined") pendingRestore=null;
+  renderSteps();
+  if(typeof scheduleSave==="function") scheduleSave();
   var tier=tierFor(G.jobIndex);
   var stars = G.mistakes===0 && G.timeLeft>G.timeTotal*0.35 ? 3 : (G.mistakes<=2 ? 2 : 1);
   if(G.timeLeft<=0) stars=Math.min(stars,1);
@@ -4803,6 +4938,318 @@ function syncProgress(){
       .catch(function(){ serverOnline = false; updateLeaderboard(); });
   }, 400);
 }
+/* ---------------- Save data + login persistence ----------------
+   Auto-save: the full game state (current level/stage, phone model being
+   repaired, removed screws, held tool, mistakes, time left, Gold Coins,
+   stars, level completion, inventory, settings, profile) is written to
+   localStorage with a 500ms debounce whenever it changes, and flushed
+   immediately on visibilitychange(hidden)/pagehide. When logged in it
+   also syncs to the server (PUT /api/player/save, throttled) so the same
+   account can continue on another device; newest save wins.
+   The login token stays in localStorage; the server session lasts 90
+   days and renews itself while active, so the player only leaves when
+   they press Logout. Coins/stars in a save are display state only —
+   the server remains authoritative for the economy. */
+var SAVE_KEY = "prg_save_v1";
+var saveTimer = null, lastServerSaveAt = 0, pendingRestore = null;
+var lastSaveHash = "", saveLoadedAt = 0;
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+function currentAccountId(){
+  if(G.account && G.account.id) return G.account.id;
+  if(authToken){ var id = +lsGet("prg_account_id"); return id || null; }
+  return null;
+}
+function saveBelongsToCurrent(save){
+  if(!save || !save.inProgress) return false;
+  if(!save.accountId) return true; /* guest save: adoptable after login */
+  var cur = currentAccountId();
+  return !!cur && +save.accountId === +cur;
+}
+function collectSave(){
+  var inProgress = null;
+  var inMatch = (typeof MP !== "undefined" && MP && MP.inMatch);
+  if(G.playing && !inMatch){
+    inProgress = {
+      jobIndex: G.jobIndex, level: G.jobIndex + 1, stage: G.stage,
+      model: modelFor(G.jobIndex),
+      faultId: G.fault ? G.fault.id : null,
+      cust: G.cust, pref: G.pref, partQuality: G.partQuality,
+      mistakes: G.mistakes, hintsUsed: G.hintsUsed,
+      mistakeLog: G.mistakeLog, timeLeft: G.timeLeft, timeTotal: G.timeTotal,
+      jobScoreStart: G.jobScoreStart || 0, compPaid: G.compPaid || 0,
+      severeDamage: !!G.severeDamage, learningMode: !!G.learningMode,
+      seq: (G.seq || []).slice(), seqPos: G.seqPos || 0,
+      screwsRemoved: G.stage === 2 ? (G.seq || []).slice(0, G.seqPos || 0)
+        : (G.stage > 2 ? (G.seq || []).slice() : []),
+      heldTool: (window.Scene3D && Scene3D.getHeldTool)
+        ? Scene3D.getHeldTool() : null,
+      itemEffects: G.itemEffects || null,
+      stageState: G.stageState || {stage: G.stage}
+    };
+  }else if(pendingRestore && pendingRestore.inProgress && !inMatch){
+    inProgress = pendingRestore.inProgress;
+  }
+  return {
+    version: 1, savedAt: Date.now(), accountId: currentAccountId(),
+    progress: progressPayload(), best: G.best || {},
+    coins: G.coins, stars: G.stars, unlocked: G.unlocked,
+    score: G.score, rep: G.rep, upgrades: G.upgrades,
+    settings: {
+      lang: lsGet("prg_lang") || "my", gfx: lsGet("prg_gfx") || "auto",
+      sound: !!G.sound, controls: Object.assign({}, CTL)
+    },
+    profile: G.account
+      ? {id: G.account.id, name: G.account.name, phone: G.account.phone}
+      : null,
+    inventory: {
+      equipped: equippedIds(),
+      items: ((typeof invItems !== "undefined" && invItems) || []).map(function(r){
+        return {itemId: r.itemId, name: r.name, quantity: r.quantity,
+          quality: r.quality, durabilityPercent: r.durabilityPercent,
+          broken: !!r.broken};
+      })
+    },
+    inProgress: inProgress
+  };
+}
+function saveHashOf(save){
+  var copy = Object.assign({}, save); delete copy.savedAt;
+  return JSON.stringify(copy);
+}
+function writeSave(force){
+  var save = collectSave();
+  var hash = saveHashOf(save);
+  if(!force && hash === lastSaveHash) return null;
+  lastSaveHash = hash;
+  lsSet(SAVE_KEY, JSON.stringify(save));
+  saveLocalProgress();
+  if(save.inProgress && !G.playing) pendingRestore = save;
+  updateContinueButton();
+  return save;
+}
+function scheduleSave(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function(){
+    var save = writeSave(false);
+    if(save) maybeServerSave(false);
+  }, 500);
+}
+function maybeServerSave(force){
+  if(!authToken) return;
+  if(!force && Date.now() - lastServerSaveAt < 10000) return;
+  lastServerSaveAt = Date.now();
+  var save = collectSave();
+  api("/api/player/save", {method: "PUT", body: {save: save}, retry: true})
+    .then(function(){ serverOnline = true; })
+    .catch(function(){ serverOnline = false; });
+}
+/* Flush right now (app hidden/closed): local write + keepalive upload
+   so the request survives the page going away. */
+function flushSave(){
+  clearTimeout(saveTimer);
+  var save = writeSave(true);
+  if(authToken && save){
+    lastServerSaveAt = Date.now();
+    try{
+      fetch(API_BASE + "/api/player/save", {
+        method: "PUT", keepalive: true,
+        headers: {"Content-Type": "application/json",
+          "Authorization": "Bearer " + authToken},
+        body: JSON.stringify({save: save})
+      }).catch(function(){});
+    }catch(e){}
+  }
+  return save;
+}
+function readLocalSave(){
+  try{
+    var save = JSON.parse(lsGet(SAVE_KEY) || "null");
+    if(save && save.version >= 1) return save;
+  }catch(e){}
+  return null;
+}
+function applySave(save){
+  if(!save || !(save.version >= 1)) return false;
+  if(save.progress) applyServerProgress(save.progress);
+  if(save.best) Object.keys(save.best).forEach(function(k){
+    if((save.best[k] || 0) > (G.best[k] || 0)) G.best[k] = save.best[k];
+  });
+  var st = save.settings || {};
+  if(st.controls){
+    Object.keys(CTL).forEach(function(k){
+      if(st.controls[k] !== undefined) CTL[k] = st.controls[k];
+    });
+    try{ localStorage.setItem("prg_controls", JSON.stringify(CTL)); }catch(e){}
+  }
+  if(typeof st.sound === "boolean"){ G.sound = st.sound; syncSoundUI(); }
+  if(st.lang) lsSet("prg_lang", st.lang);
+  if(st.gfx) lsSet("prg_gfx", st.gfx);
+  /* Language/graphics modules load after this one; on first load they
+     read the localStorage keys above. When a newer server save arrives
+     later, apply live if those helpers exist by then. */
+  if(typeof setLang === "function" && typeof __lang !== "undefined" &&
+     st.lang && window.__lang !== st.lang)
+    setLang(st.lang);
+  if(typeof applyGfx === "function" && st.gfx &&
+     typeof gfxSetting !== "undefined" && gfxSetting !== st.gfx){
+    gfxSetting = st.gfx; applyGfx();
+  }
+  var inv = save.inventory || {};
+  if(inv.equipped && inv.equipped.length) setEquipped(inv.equipped);
+  if(inv.items && inv.items.length &&
+     typeof invItems !== "undefined" && !invItems.length){
+    invItems = inv.items;
+    if(typeof renderInventory === "function") renderInventory();
+  }
+  if(save.profile && save.profile.id && authToken &&
+     (!G.account || +G.account.id === +save.profile.id)){
+    G.account = save.profile;
+  }
+  pendingRestore = save.inProgress ? save : null;
+  lastSaveHash = saveHashOf(collectSave());
+  updateContinueButton();
+  return true;
+}
+function loadLocalSave(){
+  var save = readLocalSave();
+  if(save){ saveLoadedAt = save.savedAt || 0; applySave(save); }
+  return save;
+}
+/* After login/session restore: newest save wins between this device
+   and the server copy. Never yank a job already being played. */
+function fetchServerSave(){
+  if(!authToken) return;
+  api("/api/player/save").then(function(d){
+    serverOnline = true;
+    var serverSave = d && d.save;
+    var localSave = readLocalSave();
+    var localAt = localSave ? (localSave.savedAt || 0) : 0;
+    if(serverSave && (serverSave.savedAt || 0) > localAt){
+      if(typeof started === "undefined" || !started){
+        serverSave.accountId = currentAccountId();
+        lsSet(SAVE_KEY, JSON.stringify(serverSave));
+        applySave(serverSave);
+        saveLoadedAt = serverSave.savedAt || 0;
+      }
+    }else if(localSave && saveBelongsToCurrent(localSave)){
+      maybeServerSave(true);
+    }else if(localSave && localSave.accountId &&
+             +localSave.accountId !== +currentAccountId()){
+      /* A different player's save on this device: do not restore it. */
+      pendingRestore = null;
+      updateContinueButton();
+      writeSave(true);
+      maybeServerSave(true);
+    }else{
+      writeSave(true);
+      maybeServerSave(true);
+    }
+  }).catch(function(){ /* offline: local save keeps working */ });
+}
+function updateContinueButton(){
+  var btn = $("startBtn"); if(!btn) return;
+  var lvl = null;
+  if(typeof started !== "undefined" && started && G.playing)
+    lvl = G.jobIndex + 1;
+  else if(pendingRestore && saveBelongsToCurrent(pendingRestore))
+    lvl = pendingRestore.inProgress.jobIndex + 1;
+  btn.textContent = lvl
+    ? "▶ ဆက်ကစားမည် — အဆင့် " + mm(lvl)
+    : "▶ ကစားမည်";
+}
+window.updateContinueButton = updateContinueButton;
+/* Restore the exact in-progress repair: same phone model, stage,
+   removed screws, held tool, mistakes and remaining time. */
+function restoreJob(save){
+  var ip = save && save.inProgress;
+  if(!ip) return false;
+  if(isLocked() && !ip.learningMode){ showLock(); return false; }
+  pendingRestore = null;
+  started = true;
+  G.jobIndex = ip.jobIndex; G.stage = ip.stage;
+  G.mistakes = ip.mistakes || 0; G.hintsUsed = ip.hintsUsed || 0;
+  G.mistakeLog = ip.mistakeLog || [];
+  G.timeTotal = ip.timeTotal || jobParams(ip.jobIndex).time;
+  G.timeLeft = Math.max(0, ip.timeLeft || 0);
+  G.jobScoreStart = ip.jobScoreStart || 0;
+  G.compPaid = ip.compPaid || 0;
+  G.severeDamage = !!ip.severeDamage;
+  G.learningMode = !!ip.learningMode;
+  G.partQuality = ip.partQuality || null;
+  G.pref = ip.pref || PREFS[ip.jobIndex % 2];
+  G.fault = jobFaultFor(ip.jobIndex);
+  var baseCust = CUSTOMERS[ip.jobIndex % CUSTOMERS.length];
+  G.cust = ip.cust || {name: baseCust.name, hue: (ip.jobIndex * 37) % 360,
+    skin: baseCust.skin, hair: baseCust.hair, shirt: baseCust.shirt};
+  G.phoneValue = phoneValueFor(ip.jobIndex);
+  G.seq = (ip.seq || []).slice(); G.seqPos = ip.seqPos || 0;
+  G.stageState = ip.stageState || {stage: ip.stage};
+  G.itemEffects = ip.itemEffects || null;
+  G.playing = true; G.busy = false; G.paused = false;
+  stageSnapshot = null; snapshotStage = -1; snapshotJob = -1;
+  $("custAvatar").innerHTML = avatarSVG(G.cust);
+  $("custName").textContent = G.cust.name;
+  $("custModel").textContent = "📱 " + (ip.model || modelFor(ip.jobIndex));
+  $("custJob").textContent = "အလုပ် " + mm(ip.jobIndex + 1) +
+    " / ၁၀၀ · " + CHAPTERS[chapterOf(ip.jobIndex)].name;
+  $("custQuote").textContent = "“" + QUOTES[ip.jobIndex % QUOTES.length] + "”";
+  $("symptomList").innerHTML = G.fault.symptoms.map(function(s){
+    return '<li><span class="dot">◆</span><span>' + s + '</span></li>';
+  }).join("");
+  $("custPref").textContent = G.pref === "quality"
+    ? "⭐ အရည်အသွေး အဓိက" : "🪙 ဈေးသက်သာမှု အဓိက";
+  $("custPay").textContent = money(tierFor(ip.jobIndex).reward) + " Gold Coin";
+  $("custValue").textContent = tierFor(ip.jobIndex).name +
+    " · ဆု " + money(tierFor(ip.jobIndex).reward) + " Gold Coin";
+  $("custComp").textContent =
+    money(tierFor(ip.jobIndex).compensation) + " Gold Coin";
+  $("resultOverlay").classList.add("hidden");
+  renderSteps(); refreshHUD(); updateTime();
+  chunkedWork([function(){ renderLevelMap(); }]);
+  if(window.Scene3D){
+    Scene3D.newPhone(PHONE_COLORS[ip.jobIndex % PHONE_COLORS.length],
+      G.fault.screen, G.fault.comp, ip.model || modelFor(ip.jobIndex));
+    if(Scene3D.setRequiredTool)
+      Scene3D.setRequiredTool(ip.stage === 1 ? G.fault.tool
+        : ip.stage === 2 ? "screw" : ip.stage === 3 ? "tweezer" : null);
+    if(ip.stage >= 2 && ip.stage <= 4 && Scene3D.flipToBack)
+      Scene3D.flipToBack();
+    if(ip.stage === 2 && Scene3D.popScrew){
+      (ip.screwsRemoved || []).forEach(function(_, i){
+        Scene3D.popScrew(i);
+      });
+    }
+    if(ip.stage >= 3 && ip.stage <= 4 && Scene3D.liftCover)
+      Scene3D.liftCover();
+    if(ip.stage === 5 && Scene3D.closePhone) Scene3D.closePhone();
+    if(ip.heldTool && Scene3D.pickToolForTest)
+      Scene3D.pickToolForTest(ip.heldTool);
+  }
+  startAmbience();
+  startTimer();
+  var fns = [stageDiagnose, stageToolPart, stageScrews,
+             stageConnectors, stageOrder, stageQC];
+  if(fns[G.stage]) fns[G.stage]();
+  window.scrollTo({top: 0, behavior: "smooth"});
+  toast("▶ အဆင့် " + mm(ip.jobIndex + 1) +
+    " ကို ဆက်ကစားနေပါတယ်", "good");
+  scheduleSave();
+  return true;
+}
+document.addEventListener("visibilitychange", function(){
+  if(document.hidden) flushSave();
+});
+window.addEventListener("pagehide", flushSave);
+window.addEventListener("beforeunload", function(){ writeSave(true); });
+/* Watcher: any state change (timer, coins, inventory, settings…)
+   schedules the 500ms-debounced auto-save. */
+setInterval(function(){
+  if(saveHashOf(collectSave()) !== lastSaveHash) scheduleSave();
+}, 500);
+loadLocalSave();
+
 function fetchLeaderboard(){
   return api("/api/leaderboard").then(function(d){
     lbData = d.players || []; refreshShop();
@@ -5724,9 +6171,13 @@ $("accSkip").onclick = function(){
 };
 $("accLogout").onclick = function(){
   sndClick();
+  flushSave();
   api("/api/logout", {method:"POST"}).catch(function(){});
   authToken = null; G.account = null;
   try{ localStorage.removeItem("prg_token"); }catch(e){}
+  lsDel("prg_account_id"); lsDel("prg_account_name");
+  lsDel("prg_session_expires");
+  updateContinueButton();
   $("accountOverlay").classList.add("hidden");
   toast("အကောင့်မှ ထွက်ပြီးပါပြီ");
   updateLeaderboard(); fetchLeaderboard();
@@ -5754,8 +6205,11 @@ $("deleteAccountBtn").onclick = function(){
   if(!pass){ toast("အကောင့်ဖျက်ရန် စကားဝှက် ထည့်ပါ","bad"); return; }
   if(!confirm("အကောင့်နှင့် အဆင့်မှတ်တမ်း အားလုံးကို အပြီးတိုင် ဖျက်မှာ သေချာပါသလား? ပြန်ယူ၍ မရပါ။")) return;
   api("/api/me/delete", {method:"POST", body:{password:pass}}).then(function(){
-    authToken = null; G.account = null;
+    authToken = null; G.account = null; pendingRestore = null;
     try{ localStorage.removeItem("prg_token"); localStorage.removeItem("prg_progress"); }catch(e){}
+    lsDel(SAVE_KEY); lsDel("prg_account_id"); lsDel("prg_account_name");
+    lsDel("prg_session_expires"); lsDel("prg_equipped");
+    updateContinueButton();
     $("deletePass").value = "";
     $("settingsOverlay").classList.add("hidden");
     toast("အကောင့် ဖျက်ပြီးပါပြီ","good");
@@ -5783,10 +6237,14 @@ $("accountForm").addEventListener("submit", function(e){
     authToken = d.token;
     try{ localStorage.setItem("prg_token", authToken); }catch(e){}
     G.account = {id:d.player.id, name:d.player.name, phone:d.player.phone};
+    lsSet("prg_account_id", String(d.player.id));
+    lsSet("prg_account_name", d.player.name);
+    if(d.sessionExpiresAt) lsSet("prg_session_expires", String(d.sessionExpiresAt));
     serverOnline = true;
     applyServerProgress(d.progress);
     applyAccountFields(d);
     syncProgress();
+    fetchServerSave();
     fetchLeaderboard();
     sndWin();
     toast(accMode==="register"
@@ -5845,16 +6303,25 @@ function restoreSession(){
   if(!authToken) return;
   api("/api/me").then(function(d){
     G.account = {id:d.player.id, name:d.player.name, phone:d.player.phone};
+    lsSet("prg_account_id", String(d.player.id));
+    lsSet("prg_account_name", d.player.name);
+    if(d.sessionExpiresAt) lsSet("prg_session_expires", String(d.sessionExpiresAt));
     serverOnline = true;
     applyServerProgress(d.progress);
     applyAccountFields(d);
     syncProgress();
+    fetchServerSave();
     fetchLeaderboard();
     if(isLocked()) showLock();
   }).catch(function(err){
     if(err && err.status === 401){
-      authToken = null;
+      /* Token expired/revoked on the server: only then log out locally.
+         Network errors keep the token so login persists offline. */
+      authToken = null; G.account = null;
       try{ localStorage.removeItem("prg_token"); }catch(e){}
+      lsDel("prg_account_id"); lsDel("prg_account_name");
+      lsDel("prg_session_expires");
+      updateContinueButton();
     }else{
       serverOnline = false;
       updateLeaderboard();
@@ -6302,18 +6769,26 @@ $("startBtn").onclick=function(){
   $("startOverlay").classList.add("hidden");
   if(!isLocked()) G.learningMode = false;
   if(!started){
-    var firstOpen=0;
-    while(firstOpen<TOTAL_LEVELS && G.stars[firstOpen]) firstOpen++;
-    if(firstOpen>=TOTAL_LEVELS) firstOpen=0;
-    if(!G.account){ openAccount(function(){ started=true; startJob(firstOpen); }); }
-    else { started=true; startJob(firstOpen); }
+    var begin=function(){
+      if(pendingRestore && saveBelongsToCurrent(pendingRestore) &&
+         restoreJob(pendingRestore)) return;
+      var firstOpen=0;
+      while(firstOpen<TOTAL_LEVELS && G.stars[firstOpen]) firstOpen++;
+      if(firstOpen>=TOTAL_LEVELS) firstOpen=0;
+      started=true; startJob(firstOpen);
+    };
+    /* A stored token means the player is still logged in (90-day
+       sliding session); only prompt when there is no token at all. */
+    if(!G.account && !authToken){ openAccount(begin); }
+    else begin();
   }
 };
+updateContinueButton();
 $("manualBtn").onclick=function(){ sndClick(); $("manualOverlay").classList.remove("hidden"); };
 $("manualClose").onclick=function(){ sndClick(); $("manualOverlay").classList.add("hidden"); };
 $("helpBtn").onclick=function(){
   sndClick();
-  if(started) $("startBtn").textContent="▶ ဆက်ကစားမည်";
+  updateContinueButton();
   $("startOverlay").classList.remove("hidden");
 };
 $("soundBtn").onclick=function(){
@@ -7489,9 +7964,9 @@ if(__lang!=="my") applyLang(); else renderLangPickers();
       el("mmCoins").textContent=G.coins;
       var stars=0; G.stars.forEach(function(x){ stars+=x||0; });
       el("mmStars").textContent=stars;
-      el("mmProfile").textContent=(G.account&&G.account.name)?G.account.name:"—";
+      el("mmProfile").textContent=(G.account&&G.account.name)?G.account.name:(localStorage.getItem("prg_account_name")||"—");
     }catch(e){}
-    if(window.started){ var sb2=el("startBtn"); if(sb2 && sb2.textContent.indexOf("ဆက်ကစားမည်")===-1 && sb2.textContent.indexOf("Resume")===-1) sb2.textContent="▶ ဆက်ကစားမည်"; }
+    if(window.updateContinueButton) window.updateContinueButton();
     var locked=completed()<50;
     var mp=el("mmMp"), lock=el("mmMpLock");
     if(mp) mp.classList.toggle("locked",locked);
