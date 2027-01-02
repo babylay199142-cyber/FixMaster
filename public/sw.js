@@ -14,7 +14,7 @@
  */
 'use strict';
 
-var CACHE_NAME = 'fixmaster-shell-v1';
+var CACHE_NAME = 'fixmaster-shell-v2';
 var SHELL_URLS = [
   '/',
   '/index.html',

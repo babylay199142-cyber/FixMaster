@@ -709,6 +709,161 @@ body.gfx-low .hud,body.gfx-low .side-col,body.gfx-low .panel,body.gfx-low .steps
   .side-col,.panel-col,.drag-hint{transition:none}
 }
 
+
+/* ===== FixMaster Profile UI (iOS PWA / web) ===== */
+#profileCard{overflow:hidden}
+.pf-hero{position:relative;border-radius:18px;padding:20px 14px 16px;text-align:center;overflow:hidden;
+  background:radial-gradient(320px 190px at 50% -40px,rgba(34,211,238,.30),transparent 65%),
+  radial-gradient(260px 160px at 90% 110%,rgba(251,191,36,.20),transparent 60%),
+  linear-gradient(165deg,rgba(30,58,95,.85),rgba(10,18,34,.92) 70%);
+  border:1px solid rgba(148,197,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 16px 36px rgba(0,0,0,.4)}
+.pf-hero.pf-theme-floating{background:radial-gradient(340px 200px at 50% -40px,rgba(251,191,36,.34),transparent 65%),
+  radial-gradient(280px 180px at 8% 108%,rgba(34,211,238,.28),transparent 60%),
+  linear-gradient(165deg,rgba(66,45,10,.88),rgba(12,16,30,.94) 72%)}
+.pf-float-tools{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pf-float-tools svg{position:absolute;width:30px;height:30px;opacity:.5;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5));
+  animation:pfFloat 5.5s ease-in-out infinite}
+.pf-float-tools svg:nth-child(1){left:6%;top:14%}
+.pf-float-tools svg:nth-child(2){right:7%;top:10%;width:36px;height:36px;animation-delay:-1.4s}
+.pf-float-tools svg:nth-child(3){left:11%;bottom:12%;width:24px;height:24px;animation-delay:-2.6s}
+.pf-float-tools svg:nth-child(4){right:12%;bottom:16%;width:25px;height:25px;animation-delay:-3.8s}
+.pf-float-tools svg:nth-child(5){left:44%;top:4%;width:20px;height:20px;animation-delay:-.7s}
+@keyframes pfFloat{0%,100%{transform:translateY(0) rotate(-7deg)}50%{transform:translateY(-13px) rotate(8deg)}}
+.pf-avatar-ring{position:relative;width:118px;height:118px;margin:2px auto 10px;border-radius:50%;padding:6px;
+  background:conic-gradient(from 210deg,#334155,#94a3b8,#334155);box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.pf-avatar-ring .avatar-img{width:100%;height:100%;font-size:40px;font-weight:900;color:#e0f2fe;
+  background:linear-gradient(145deg,#0e7490,#1d4ed8);border:3px solid rgba(7,11,20,.9)}
+.pf-avatar-ring .avatar-img img{width:100%;height:100%;object-fit:cover;display:block}
+.pf-cam{position:absolute;right:-2px;bottom:2px;width:38px;height:38px;min-height:38px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.75);background:linear-gradient(145deg,#fbbf24,#f97316);color:#431407;
+  display:grid;place-items:center;box-shadow:0 8px 18px rgba(0,0,0,.5);padding:0}
+.pf-cam svg{width:19px;height:19px}
+.pf-name{font-size:21px;font-weight:900;line-height:1.35;margin:0;word-break:break-word}
+.pf-bio{color:var(--muted);font-size:13px;line-height:1.7;margin:3px 0 0}
+.pf-chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:11px}
+.pf-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;font-size:12.5px;
+  font-weight:800;background:rgba(7,11,20,.55);border:1px solid rgba(148,197,255,.30);color:#e2e8f0}
+.pf-chip.gold{color:#fde68a;border-color:rgba(251,191,36,.55)}
+.pf-chip button{min-height:0;padding:0 2px;background:none;border:0;color:var(--cyan);font-weight:900;font-size:12.5px}
+.pf-acct{margin-top:14px;text-align:left;background:rgba(7,11,20,.48);border:1px solid rgba(148,197,255,.22);
+  border-radius:14px;padding:11px 13px}
+.pf-acct-head{display:flex;align-items:center;gap:10px}
+.pf-acct-badge{flex:0 0 auto;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;text-align:center;
+  background:linear-gradient(145deg,#fde68a,#f59e0b 55%,#b45309);color:#431407;font-weight:900;line-height:1.05;
+  box-shadow:0 10px 22px rgba(245,158,11,.35),inset 0 1px 0 rgba(255,255,255,.6)}
+.pf-acct-badge small{display:block;font-size:8.5px;letter-spacing:.4px}
+.pf-acct-badge b{font-size:19px}
+.pf-xp{flex:1;min-width:0}
+.pf-xp .row{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);font-weight:700;margin-bottom:5px}
+.pf-xpbar{height:11px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden}
+.pf-xpbar>i{display:block;height:100%;border-radius:99px;min-width:3px;
+  background:linear-gradient(90deg,#22d3ee,#34d399,#fbbf24);transition:width .6s ease}
+.pf-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.pf-stat{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);border-radius:13px;
+  padding:9px 4px;text-align:center;min-width:0}
+.pf-stat b{display:block;font-size:16px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf-stat small{color:var(--muted);font-size:11px;font-weight:700;line-height:1.5;display:block}
+.pf-sec{margin-top:12px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.028);overflow:hidden}
+.pf-sec>summary{list-style:none;cursor:pointer;padding:14px;font-weight:900;font-size:15px;display:flex;
+  align-items:center;gap:8px;min-height:52px;-webkit-tap-highlight-color:transparent}
+.pf-sec>summary::-webkit-details-marker{display:none}
+.pf-sec>summary .pf-sum-sub{margin-left:auto;color:var(--muted);font-size:12px;font-weight:700;text-align:right}
+.pf-sec>summary:after{content:"▾";color:var(--cyan);transition:transform .2s}
+.pf-sec[open]>summary:after{transform:rotate(180deg)}
+.pf-sec-body{padding:0 12px 14px}
+.pf-note{color:var(--muted);font-size:12.5px;line-height:1.75;margin:0 0 10px}
+.pf-row{display:flex;gap:8px;align-items:stretch}
+.pf-row input{flex:1;min-width:0;padding:11px 12px;border-radius:12px;border:1px solid var(--line);
+  background:rgba(7,11,20,.6);color:var(--text);font-family:inherit;font-size:15px;min-height:48px}
+.pf-btn{border-radius:12px;border:1px solid rgba(251,191,36,.55);padding:10px 16px;font-weight:900;color:#431407;
+  background:linear-gradient(145deg,#fde68a,#fbbf24 55%,#f97316);box-shadow:0 10px 22px rgba(249,115,22,.28)}
+.pf-btn.ghost2{background:rgba(255,255,255,.05);color:var(--text);border-color:var(--line);box-shadow:none}
+.pf-btn:disabled{opacity:.45}
+.pf-filters{display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 11px}
+.pf-filters button{min-height:38px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);
+  background:rgba(255,255,255,.045);color:var(--muted);font-weight:800;font-size:13px}
+.pf-filters button.on{color:#082f3a;background:linear-gradient(145deg,#67e8f9,#22d3ee);border-color:transparent}
+.pf-grid{display:grid;gap:9px}
+.pf-scroll{max-height:430px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px;scrollbar-width:thin}
+.pf-chars{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+.pf-outfits{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+.pf-frames{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
+.pf-item{position:relative;border:1.5px solid rgba(255,255,255,.09);border-radius:15px;padding:9px 6px 8px;
+  background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));color:var(--text);
+  text-align:center;font-family:inherit;content-visibility:auto;contain-intrinsic-size:120px}
+.pf-item:active{transform:scale(.96)}
+.pf-item.equipped{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber),0 10px 24px rgba(245,158,11,.22)}
+.pf-item.locked{opacity:.82}
+.pf-item .pf-it-name{display:block;font-size:12px;font-weight:800;line-height:1.55;margin-top:5px;word-break:break-word}
+.pf-item .pf-it-sub{display:block;font-size:11px;color:var(--muted);line-height:1.55}
+.pf-price{display:inline-block;margin-top:4px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:900;
+  background:rgba(251,191,36,.16);color:#fde68a;border:1px solid rgba(251,191,36,.4)}
+.pf-price.free{background:rgba(52,211,153,.16);color:#6ee7b7;border-color:rgba(52,211,153,.45)}
+.pf-price.owned{background:rgba(34,211,238,.14);color:#67e8f9;border-color:rgba(34,211,238,.4)}
+.pf-eq-tag{position:absolute;top:6px;right:6px;z-index:2;background:linear-gradient(145deg,#fde68a,#f59e0b);
+  color:#431407;font-size:10px;font-weight:900;border-radius:999px;padding:2px 8px}
+.pf-char-svg{width:72px;height:86px;display:block;margin:0 auto}
+.pf-outfit-svg{width:58px;height:70px;display:block;margin:0 auto}
+.pf-swatch{height:9px;border-radius:99px;margin:6px 4px 0;border:1px solid rgba(255,255,255,.18)}
+.pf-ring{position:relative;width:56px;height:56px;margin:2px auto 0;border-radius:50%;padding:5px;
+  background:conic-gradient(from 210deg,#334155,#94a3b8,#334155)}
+.pf-ring>i{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;font-style:normal;
+  background:linear-gradient(145deg,#164e63,#1e3a5f);border:2px solid rgba(7,11,20,.9);font-weight:900;color:#e0f2fe}
+.pf-presets{display:flex;gap:10px;flex-wrap:wrap}
+.pf-preset{width:56px;height:56px;min-height:56px;border-radius:50%;border:2.5px solid rgba(255,255,255,.18);
+  display:grid;place-items:center;font-size:23px;font-weight:900;color:#fff;padding:0}
+.pf-preset.equipped{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber),0 10px 22px rgba(245,158,11,.3)}
+.pf-theme-card{position:relative;border-radius:16px;padding:16px 14px;overflow:hidden;text-align:left;width:100%;
+  border:1.5px solid rgba(251,191,36,.45);color:var(--text);font-family:inherit;
+  background:radial-gradient(280px 150px at 85% -30px,rgba(251,191,36,.35),transparent 65%),
+  linear-gradient(155deg,rgba(66,45,10,.9),rgba(12,16,30,.95) 75%)}
+.pf-theme-card.equipped{box-shadow:0 0 0 1px var(--amber),0 14px 30px rgba(245,158,11,.25)}
+.pf-theme-card b{font-size:16px;display:block;position:relative;z-index:1}
+.pf-theme-card small{color:#fde68a;line-height:1.75;display:block;position:relative;z-index:1}
+.pf-lock{font-size:26px;position:absolute;right:14px;top:12px;z-index:1}
+/* animated frame effects (CSS only, cheap) */
+.pf-fx-spin{animation:pfSpin 3.2s linear infinite}
+.pf-fx-spin>.avatar-img,.pf-fx-spin>i{animation:pfSpinRev 3.2s linear infinite}
+@keyframes pfSpin{to{transform:rotate(360deg)}}
+@keyframes pfSpinRev{to{transform:rotate(-360deg)}}
+.pf-fx-glow{animation:pfGlow 1.9s ease-in-out infinite}
+@keyframes pfGlow{0%,100%{filter:brightness(1);box-shadow:0 0 10px rgba(167,139,250,.45)}
+  50%{filter:brightness(1.4);box-shadow:0 0 30px rgba(167,139,250,.95)}}
+.pf-fx-flame{animation:pfFlame .85s ease-in-out infinite alternate}
+@keyframes pfFlame{from{filter:brightness(1) saturate(1.1);transform:scale(1)}
+  to{filter:brightness(1.45) saturate(1.7) hue-rotate(-12deg);transform:scale(1.035)}}
+.pf-fx-lightning{animation:pfBolt 1.7s steps(1,end) infinite}
+@keyframes pfBolt{0%,86%,100%{filter:brightness(1)}88%,94%{filter:brightness(2.1)}91%{filter:brightness(.8)}}
+.pf-fx-stardust{animation:pfStar 1.5s ease-in-out infinite}
+@keyframes pfStar{0%,100%{filter:brightness(1);box-shadow:0 0 8px rgba(253,224,71,.4)}
+  35%{filter:brightness(1.65);box-shadow:0 0 24px rgba(253,224,71,.95)}
+  65%{filter:brightness(1.2);box-shadow:0 0 14px rgba(125,211,252,.8)}}
+.pf-fx-wave{animation:pfWave 2.4s ease-in-out infinite}
+@keyframes pfWave{0%,100%{transform:translateY(0) rotate(-2deg);filter:hue-rotate(0deg)}
+  50%{transform:translateY(-3px) rotate(2deg);filter:hue-rotate(28deg) brightness(1.25)}}
+.pf-fx-gold{animation:pfGold 2.2s ease-in-out infinite}
+@keyframes pfGold{0%,100%{filter:brightness(1);box-shadow:0 0 12px rgba(251,191,36,.5)}
+  50%{filter:brightness(1.55);box-shadow:0 0 34px rgba(251,191,36,.98)}}
+.pf-modal-veil{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;
+  background:rgba(3,6,12,.72);backdrop-filter:blur(7px)}
+.pf-modal{width:min(380px,94vw);border-radius:22px;padding:24px 20px;text-align:center;color:var(--text);
+  background:linear-gradient(170deg,#16263f,#0a1220 75%);border:1px solid rgba(251,191,36,.5);
+  box-shadow:0 30px 70px rgba(0,0,0,.65);animation:pfPop .28s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pfPop{from{transform:scale(.82);opacity:0}to{transform:scale(1);opacity:1}}
+.pf-modal h3{margin:8px 0 6px;font-size:20px}
+.pf-modal p{color:var(--muted);line-height:1.8;margin:0 0 16px;font-size:14px}
+.pf-modal .pf-row{justify-content:center}
+.pf-modal .pf-btn{flex:1}
+.pf-celebrate-ring{width:96px;height:96px;margin:0 auto}
+@media (max-width:420px){.pf-stats{grid-template-columns:repeat(2,1fr)}
+  .pf-avatar-ring{width:106px;height:106px}.pf-scroll{max-height:390px}}
+@media (prefers-reduced-motion:reduce){
+  .pf-fx-spin,.pf-fx-spin>.avatar-img,.pf-fx-spin>i,.pf-fx-glow,.pf-fx-flame,.pf-fx-lightning,
+  .pf-fx-stardust,.pf-fx-wave,.pf-fx-gold,.pf-float-tools svg,.pf-modal{animation:none}}
+.pf-avatar-outer{position:relative;width:118px;margin:2px auto 10px}
+.pf-avatar-outer .pf-avatar-ring{margin:0}
+@media (max-width:420px){.pf-avatar-outer{width:106px}}
+
 </style>
 </head>
 <body>
@@ -842,15 +997,8 @@ body.gfx-low .hud,body.gfx-low .side-col,body.gfx-low .panel,body.gfx-low .steps
 
     <section class="card" id="profileCard" style="margin-top:14px" aria-label="Player Profile">
       <h2>👤 Player Profile</h2>
-      <div class="avatar-wrap"><div class="avatar-img" id="profileAvatar">🔧</div></div>
-      <p class="sub" style="text-align:center"><b id="profileName">အကောင့်မဝင်ရသေးပါ</b><br>
-      Game ID: <b class="num" id="profileGameId">—</b><br>
-      <span id="profileFrame">Avatar Frame: မရှိသေးပါ</span><br>
-      <span id="profileRank">⚔️ Rank: —</span></p>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <label>ပရိုဖိုင်ဓာတ်ပုံ ရွေးရန် <input id="profilePhoto" type="file" accept="image/*" style="width:100%;padding:8px"></label>
-        <button class="ghost" id="profileSave">💾 Profile သိမ်းမည်</button>
-      </div>
+      <div id="pfRoot"><p class="sub">Profile တင်နေပါတယ်…</p></div>
+      <input id="profilePhoto" type="file" accept="image/*" hidden aria-label="ပရိုဖိုင်ဓာတ်ပုံ ရွေးရန်">
       <h2 style="margin-top:16px">🏅 Milestone Rewards</h2>
       <div id="milestoneList"></div>
       <h2 style="margin-top:16px">👥 Friends</h2>
@@ -5982,21 +6130,740 @@ function currentFrame(){
   MILESTONES.forEach(function(m){ if(m.frame && done >= m.level) cur = m; });
   return cur;
 }
-function renderProfile(){
-  var nameEl = $("profileName"); if(!nameEl) return;
-  nameEl.textContent = G.account ? G.account.name : "အကောင့်မဝင်ရသေးပါ";
-  $("profileGameId").textContent = (G.account && G.account.id) ? mm(G.account.id) : "—";
-  var frame = currentFrame();
-  $("profileFrame").textContent = "Avatar Frame: "
-    + (frame ? frame.frameName + " (အဆင့် " + mm(frame.level) + ")" : "မရှိသေးပါ");
+/* ===== FixMaster Profile UI (iOS PWA / web) =====
+   Server profile API: GET /api/profile and POST /api/profile/{name,photo,
+   preset-avatar,frame,theme,character,outfit}. All calls reuse api(),
+   which attaches "Authorization: Bearer <authToken>" exactly like every
+   other authenticated call in this file. Errors arrive as {error} in
+   Burmese and are shown as-is. */
+var pfData = null, pfToken = null, pfLoading = false, pfLoadedAt = 0,
+    pfBusy = false, pfPhotoBlobUrl = null, pfPhotoKey = null,
+    pfOutfitFilter = "all", pfFrameFilter = "all", pfSvgUid = 0;
+
+function pfColor(c, fallback){
+  c = String(c == null ? "" : c).trim();
+  if(/^#[0-9a-fA-F]{3,8}$/.test(c)) return c;
+  if(/^(rgb|rgba|hsl|hsla)\([0-9.,%\s\/]+\)$/.test(c)) return c;
+  return fallback || "#334155";
+}
+function pfHash(s){
+  s = String(s || ""); var h = 0;
+  for(var i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+function pfIsFemale(ch){
+  var g = String((ch && (ch.gender || ch.sex)) || "").toLowerCase();
+  return g.indexOf("female") >= 0 || g === "f" || g.indexOf("မိန်း") >= 0 ||
+         g.indexOf("အမျိုးသမီး") >= 0;
+}
+function pfEffectClass(frame){
+  if(!frame || !frame.animated) return "";
+  var e = String(frame.effect || "").toLowerCase();
+  if(/flame|fire/.test(e)) return " pf-fx-flame";
+  if(/lightning|electric|bolt|thunder/.test(e)) return " pf-fx-lightning";
+  if(/star|dust|spark/.test(e)) return " pf-fx-stardust";
+  if(/wave|water|ocean/.test(e)) return " pf-fx-wave";
+  if(/gold/.test(e)) return " pf-fx-gold";
+  if(/spin|rotat/.test(e)) return " pf-fx-spin";
+  return " pf-fx-glow";
+}
+function pfRingStyle(frame){
+  var cols = (frame && frame.colors) || [];
+  if(!Array.isArray(cols)) cols = [cols];
+  cols = cols.map(function(c){ return pfColor(c, ""); }).filter(Boolean);
+  if(!cols.length) cols = ["#334155", "#94a3b8", "#334155"];
+  if(cols.length === 1) cols.push(cols[0]);
+  return "background:conic-gradient(from 210deg," + cols.join(",") + "," + cols[0] + ")";
+}
+function pfEquippedFrame(p){
+  var frames = p.availableFrames || [];
+  var i, f;
+  for(i = 0; i < frames.length; i++) if(frames[i].equipped) return frames[i];
+  for(i = 0; i < frames.length; i++){
+    f = frames[i];
+    if(p.avatarFrame && f.id === p.avatarFrame) return f;
+  }
+  return null;
+}
+function pfEquippedCharacter(p){
+  var chars = p.characters || [], i;
+  for(i = 0; i < chars.length; i++) if(chars[i].equipped) return chars[i];
+  for(i = 0; i < chars.length; i++)
+    if(p.equippedCharacter && chars[i].id === p.equippedCharacter) return chars[i];
+  return chars[0] || {id:"default", nameMy:"ကစားသမား", gender:"male"};
+}
+function pfEquippedOutfit(p){
+  var outfits = p.outfits || [], i;
+  for(i = 0; i < outfits.length; i++) if(outfits[i].equipped) return outfits[i];
+  for(i = 0; i < outfits.length; i++)
+    if(p.equippedOutfit && outfits[i].id === p.equippedOutfit) return outfits[i];
+  return outfits[0] || {primary:"#0ea5e9", secondary:"#1e3a5f", accent:"#fbbf24", pattern:"stripe"};
+}
+/* Cute chibi SVG preview. Same outfit renders a male or female silhouette
+   depending on the equipped character's gender. laung_chi is distinctive:
+   bowl haircut, draped cloak, mole under the eye, wide grin. */
+function pfCharSVG(ch, outfit, cls){
+  ch = ch || {}; outfit = outfit || {};
+  var female = pfIsFemale(ch);
+  var isLaung = String(ch.id || "").toLowerCase().indexOf("laung") >= 0;
+  var h = pfHash(ch.id || ch.nameMy || "x");
+  var skins = ["#ffd9b3", "#f7c08a", "#e8a06a", "#c97e4e", "#ffe3c2"];
+  var hairs = ["#1f2937", "#4a2c14", "#111827", "#6b4423", "#374151", "#7c2d12"];
+  var skin = pfColor(ch.skinColor, skins[h % skins.length]);
+  var hair = isLaung ? "#111827" : pfColor(ch.hairColor, hairs[h % hairs.length]);
+  var pri = pfColor(outfit.primary, "#0ea5e9");
+  var sec = pfColor(outfit.secondary, "#1e3a5f");
+  var acc = pfColor(outfit.accent, "#fbbf24");
+  var pattern = String(outfit.pattern || "").toLowerCase();
+  var uid = "pfc" + (++pfSvgUid);
+  var torso = female
+    ? "M30 62 Q50 52 70 62 L78 96 Q50 104 22 96 Z"
+    : "M28 60 Q50 52 72 60 L74 98 L26 98 Z";
+  var overlay = "";
+  if(/dot|spot|polka/.test(pattern)){
+    overlay = '<circle cx="38" cy="72" r="4" fill="' + acc + '"/><circle cx="56" cy="80" r="4" fill="' + acc +
+      '"/><circle cx="46" cy="90" r="4" fill="' + acc + '"/><circle cx="64" cy="68" r="3.4" fill="' + acc + '"/>';
+  } else if(/check|plaid|grid/.test(pattern)){
+    overlay = '<path d="M36 56 V100 M50 54 V102 M64 56 V100 M24 72 H76 M24 86 H76" stroke="' + acc +
+      '" stroke-width="3" opacity=".65"/>';
+  } else if(/camo/.test(pattern)){
+    overlay = '<ellipse cx="40" cy="74" rx="10" ry="6" fill="' + sec + '"/><ellipse cx="60" cy="88" rx="11" ry="6" fill="' +
+      acc + '" opacity=".8"/><ellipse cx="62" cy="66" rx="8" ry="5" fill="' + sec + '"/>';
+  } else if(/star/.test(pattern)){
+    overlay = '<path d="M50 66 l3.2 6.6 7.3 1 -5.3 5.1 1.3 7.2 -6.5-3.4 -6.5 3.4 1.3-7.2 -5.3-5.1 7.3-1Z" fill="' + acc + '"/>';
+  } else {
+    overlay = '<path d="M24 78 H76" stroke="' + acc + '" stroke-width="6"/><path d="M24 90 H76" stroke="' +
+      sec + '" stroke-width="5" opacity=".8"/>';
+  }
+  var hairSvg;
+  if(isLaung){
+    hairSvg = '<path d="M24 40 Q22 12 50 12 Q78 12 76 40 Q64 30 50 31 Q36 30 24 40Z" fill="' + hair + '"/>';
+  } else if(female){
+    hairSvg = '<path d="M22 78 Q16 14 50 12 Q84 14 78 78 L66 78 Q70 44 62 32 Q50 24 38 32 Q30 44 34 78Z" fill="' + hair + '"/>' +
+      '<circle cx="50" cy="15" r="6" fill="' + acc + '"/>';
+  } else if(h % 3 === 0){
+    hairSvg = '<path d="M25 38 Q26 12 50 12 Q74 12 75 38 Q62 26 50 27 Q38 26 25 38Z" fill="' + hair + '"/>' +
+      '<path d="M24 34 Q50 22 76 34 L76 40 Q50 30 24 40Z" fill="' + acc + '"/>';
+  } else if(h % 3 === 1){
+    hairSvg = '<path d="M26 40 L32 16 L42 26 L50 12 L58 26 L68 16 L74 40 Q62 28 50 29 Q38 28 26 40Z" fill="' + hair + '"/>';
+  } else {
+    hairSvg = '<path d="M25 40 Q24 13 50 13 Q76 13 75 40 Q66 24 48 26 Q34 28 25 40Z" fill="' + hair + '"/>';
+  }
+  var cloak = isLaung
+    ? '<path d="M18 100 Q14 58 34 52 L30 100Z" fill="#1f2937"/><path d="M82 100 Q86 58 66 52 L70 100Z" fill="#1f2937"/>' +
+      '<path d="M34 52 Q50 62 66 52 L64 60 Q50 68 36 60Z" fill="#111827"/>'
+    : "";
+  var mole = isLaung ? '<circle cx="63" cy="49" r="2.6" fill="#3f2a1a"/>' : "";
+  var mouth = isLaung
+    ? '<path d="M40 52 Q50 60 61 51" stroke="#7c3f21" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+    : '<path d="M43 52 Q50 57 57 52" stroke="#7c3f21" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+  var legs = female
+    ? '<path d="M40 98 L38 112 M60 98 L62 112" stroke="' + skin + '" stroke-width="7" stroke-linecap="round"/>' +
+      '<ellipse cx="37" cy="114" rx="7" ry="3.4" fill="' + sec + '"/><ellipse cx="63" cy="114" rx="7" ry="3.4" fill="' + sec + '"/>'
+    : '<path d="M36 98 L35 112 M64 98 L65 112" stroke="' + sec + '" stroke-width="10" stroke-linecap="round"/>' +
+      '<ellipse cx="34" cy="114" rx="8" ry="3.6" fill="#111827"/><ellipse cx="66" cy="114" rx="8" ry="3.6" fill="#111827"/>';
+  return '<svg class="' + (cls || "pf-char-svg") + '" viewBox="0 0 100 118" aria-hidden="true">' +
+    '<defs><clipPath id="' + uid + '"><path d="' + torso + '"/></clipPath></defs>' +
+    legs +
+    '<path d="M28 64 Q14 78 18 92" stroke="' + skin + '" stroke-width="8" fill="none" stroke-linecap="round"/>' +
+    '<path d="M72 64 Q86 78 82 92" stroke="' + skin + '" stroke-width="8" fill="none" stroke-linecap="round"/>' +
+    '<path d="' + torso + '" fill="' + pri + '"/>' +
+    '<g clip-path="url(#' + uid + ')">' + overlay + '</g>' +
+    cloak +
+    '<circle cx="50" cy="38" r="25" fill="' + skin + '"/>' +
+    hairSvg +
+    '<circle cx="41" cy="42" r="3" fill="#1f2937"/><circle cx="59" cy="42" r="3" fill="#1f2937"/>' +
+    '<circle cx="42" cy="41" r="1" fill="#fff"/><circle cx="60" cy="41" r="1" fill="#fff"/>' +
+    '<ellipse cx="34" cy="49" rx="4.6" ry="2.8" fill="#fda4af" opacity=".75"/>' +
+    '<ellipse cx="66" cy="49" rx="4.6" ry="2.8" fill="#fda4af" opacity=".75"/>' +
+    mole + mouth +
+    '</svg>';
+}
+/* Emoji-free floating repair-tool SVG icons for the expert theme. */
+function pfToolIcons(){
+  var screw = '<svg viewBox="0 0 48 48"><path d="M30 4l14 14-6 6L24 10Z" fill="#f59e0b"/>' +
+    '<path d="M24 10l14 14-4 4L20 14Z" fill="#fbbf24"/><path d="M20 14L6 34l-3 9 9-3L28 24Z" fill="#cbd5e1"/></svg>';
+  var wrench = '<svg viewBox="0 0 48 48"><path d="M31 5a11 11 0 1 0 10 15L25 36a5 5 0 0 1-7-7l13-13a11 11 0 0 0 0-11Z" fill="#94a3b8"/>' +
+    '<circle cx="21" cy="32" r="3" fill="#0b1220"/></svg>';
+  var phone = '<svg viewBox="0 0 48 48"><rect x="13" y="4" width="22" height="40" rx="5" fill="#0ea5e9"/>' +
+    '<rect x="17" y="10" width="14" height="26" rx="2" fill="#082f3a"/><circle cx="24" cy="40" r="2.2" fill="#e0f2fe"/></svg>';
+  var gear = '<svg viewBox="0 0 48 48"><path d="M24 8l3 6 6-3 2 7 7 1-2 7 6 4-5 5 4 6-7 2-1 7-7-3-5 5-4-6-7 2-1-7-7-1 3-7-5-5 6-4-2-7 7-1 2-7 6 3Z" fill="#a78bfa" transform="scale(.92) translate(2 0)"/>' +
+    '<circle cx="24" cy="24" r="7" fill="#0b1220"/></svg>';
+  var bolt = '<svg viewBox="0 0 48 48"><path d="M27 3L10 28h11l-4 17L36 19H24Z" fill="#fde047"/></svg>';
+  return '<div class="pf-float-tools" aria-hidden="true">' + screw + wrench + phone + gear + bolt + '</div>';
+}
+function pfPresetInfo(p, raw){
+  var presets = p.presetAvatars || [];
+  var id = raw && typeof raw === "object" ? (raw.id || raw.value || raw.name) : raw;
+  var found = null, i;
+  for(i = 0; i < presets.length; i++){
+    var it = presets[i];
+    var itId = it && typeof it === "object" ? (it.id || it.value || it.name) : it;
+    if(String(itId) === String(id)) { found = it; break; }
+  }
+  var obj = (found && typeof found === "object") ? found :
+            (raw && typeof raw === "object" ? raw : {});
+  var palette = ["#0ea5e9", "#f59e0b", "#a78bfa", "#34d399", "#fb7185", "#f97316", "#22d3ee", "#e879f9"];
+  return {
+    id: id,
+    nameMy: obj.nameMy || obj.name || String(id || ""),
+    color: pfColor(obj.color || obj.background, palette[pfHash(id) % palette.length]),
+    icon: obj.icon || obj.emoji || obj.symbol || ""
+  };
+}
+function pfInitial(name){
+  name = String(name || "?").trim();
+  return name ? name.charAt(0).toUpperCase() : "?";
+}
+function pfModal(html){
+  var veil = document.createElement("div");
+  veil.className = "pf-modal-veil";
+  veil.innerHTML = '<div class="pf-modal" role="dialog" aria-modal="true">' + html + '</div>';
+  document.body.appendChild(veil);
+  return veil;
+}
+function pfConfirm(title, body, okLabel){
+  return new Promise(function(resolve){
+    var veil = pfModal('<h3>' + esc(title) + '</h3><p>' + esc(body) + '</p>' +
+      '<div class="pf-row"><button class="pf-btn ghost2" data-pf-no>မလုပ်တော့ပါ</button>' +
+      '<button class="pf-btn" data-pf-yes>' + esc(okLabel || "အတည်ပြုမည်") + '</button></div>');
+    function done(v){ veil.remove(); resolve(v); }
+    veil.querySelector("[data-pf-yes]").onclick = function(){ done(true); };
+    veil.querySelector("[data-pf-no]").onclick = function(){ done(false); };
+    veil.onclick = function(e){ if(e.target === veil) done(false); };
+  });
+}
+function pfCelebrate(reward, p){
+  if(!reward) return;
+  var frame = null, frames = (p && p.availableFrames) || [], i;
+  var fid = reward.frameId || reward.avatarFrame || reward.id;
+  for(i = 0; i < frames.length; i++) if(frames[i].id === fid) frame = frames[i];
+  var ring = frame
+    ? '<div class="pf-ring pf-celebrate-ring' + pfEffectClass(frame) + '" style="' + pfRingStyle(frame) +
+      '"><i style="font-size:34px">★</i></div>'
+    : '<div style="font-size:56px;line-height:1.2">🏆</div>';
+  var msg = reward.messageMy || reward.message ||
+    "Account Level ၅၀ ပြည့်မြောက်သည့်အတွက် အထူး Avatar Frame ရရှိပါပြီ။";
+  var veil = pfModal(ring + '<h3>🎉 ဂုဏ်ပြုပါသည်</h3><p>' + esc(msg) + '</p>' +
+    '<div class="pf-row"><button class="pf-btn" data-pf-ok>ကျေးဇူးတင်ပါသည်</button></div>');
+  veil.querySelector("[data-pf-ok]").onclick = function(){ veil.remove(); };
+  veil.onclick = function(e){ if(e.target === veil) veil.remove(); };
+  try{ sndGood(); }catch(e){}
+}
+function pfApplyCoins(d, p){
+  var coins = null;
+  if(d && d.goldCoins != null) coins = d.goldCoins;
+  else if(p && p.goldCoins != null) coins = p.goldCoins;
+  if(coins != null){ G.coins = coins; refreshHUD(); }
+}
+function pfPost(path, body, successMsg){
+  if(pfBusy) return Promise.resolve();
+  pfBusy = true;
+  return api(path, {method:"POST", body:body}).then(function(d){
+    pfBusy = false;
+    var reward = d && (d.accountLevelReward ||
+      (d.profile && d.profile.accountLevelReward));
+    if(d && d.profile){
+      pfData = d.profile; pfLoadedAt = Date.now();
+      pfApplyCoins(d, pfData);
+      if(G.account && pfData.displayName) G.account.name = pfData.displayName;
+      renderProfile();
+      pfCelebrate(reward, pfData);
+    } else {
+      pfApplyCoins(d, null);
+      return fetchProfile(true).then(function(){ pfCelebrate(reward, pfData); if(successMsg) toast("✅ " + successMsg, "good"); try{ sndGood(); }catch(e){} });
+    }
+    if(successMsg) toast("✅ " + successMsg, "good");
+    try{ sndGood(); }catch(e){}
+  }).catch(function(e){
+    pfBusy = false;
+    toast("⚠️ " + (e.message || "မအောင်မြင်ပါ"), "bad");
+  });
+}
+function fetchProfile(force){
+  if(!authToken) return Promise.resolve(null);
+  if(pfLoading) return Promise.resolve(pfData);
+  if(!force && pfData && pfToken === authToken &&
+     Date.now() - pfLoadedAt < 60000) return Promise.resolve(pfData);
+  pfLoading = true;
+  return api("/api/profile").then(function(d){
+    pfLoading = false;
+    pfData = (d && d.profile) || d || null;
+    pfToken = authToken; pfLoadedAt = Date.now();
+    if(pfData){
+      pfApplyCoins(d, pfData);
+      if(G.account && pfData.displayName) G.account.name = pfData.displayName;
+    }
+    renderProfile();
+    return pfData;
+  }).catch(function(e){
+    pfLoading = false;
+    var root = $("pfRoot");
+    if(root && !pfData){
+      root.innerHTML = '<p class="sub">⚠️ ' + esc(e.message || "Profile တင်၍ မရသေးပါ") +
+        '</p><div class="pf-row" style="margin-top:10px">' +
+        '<button class="pf-btn" data-pf="retry">ပြန်စမ်းမည်</button></div>';
+    }
+    return null;
+  });
+}
+/* Photo is fetched with the same Bearer auth and shown via a blob URL,
+   so a private photoUrl never needs a public link. */
+function pfLoadPhoto(p){
+  if(!p || !p.hasPhoto || !p.photoUrl) return;
+  var key = String(p.photoUrl);
+  if(pfPhotoKey === key && pfPhotoBlobUrl) return;
+  pfPhotoKey = key;
+  if(/^data:|^blob:/.test(key)){ pfPhotoBlobUrl = key; pfPaintPhoto(); return; }
+  var url = key;
+  var sameOrigin = true;
+  try{
+    var abs = new URL(key, location.href);
+    url = abs.href;
+    sameOrigin = abs.origin === location.origin ||
+      (API_BASE && abs.origin === new URL(API_BASE, location.href).origin);
+    if(key.charAt(0) === "/") url = API_BASE + key;
+  }catch(e){ url = API_BASE + key; }
+  var headers = {};
+  if(sameOrigin && authToken) headers["Authorization"] = "Bearer " + authToken;
+  fetch(url, {headers:headers, cache:"no-store"}).then(function(r){
+    if(!r.ok) throw new Error("photo " + r.status);
+    return r.blob();
+  }).then(function(blob){
+    if(pfPhotoBlobUrl && pfPhotoBlobUrl.indexOf("blob:") === 0)
+      URL.revokeObjectURL(pfPhotoBlobUrl);
+    pfPhotoBlobUrl = URL.createObjectURL(blob);
+    pfPaintPhoto();
+  }).catch(function(){ pfPhotoKey = null; });
+}
+function pfPaintPhoto(){
   var av = $("profileAvatar");
-  av.className = "avatar-img" + (frame ? " " + frame.frame : "");
-  var photo = null;
-  try{ photo = localStorage.getItem("prg_profile_photo"); }catch(e){}
-  if(photo) av.innerHTML = '<img src="'+photo+'" alt="" style="width:100%;height:100%;object-fit:cover">';
-  else if(!av.querySelector("img")) av.textContent = "🔧";
+  if(av && pfPhotoBlobUrl)
+    av.innerHTML = '<img src="' + pfPhotoBlobUrl + '" alt="">';
+}
+function pfFrameLockText(f){
+  if(f.owned) return "ပိုင်ဆိုင်ပြီး";
+  var t = String(f.unlockType || "").toLowerCase();
+  var lvl = f.unlockLevel != null ? mm(f.unlockLevel) : "";
+  if(t.indexOf("account") >= 0) return "Account Level " + lvl + " တွင် Unlock ဖြစ်မည်";
+  if(t.indexOf("random") >= 0 || t.indexOf("ကျပန်း") >= 0) return "ကျပန်း ရရှိနိုင်သည်";
+  if(t.indexOf("game") >= 0 || t.indexOf("level") >= 0 || lvl)
+    return "Game Level " + lvl + " တွင် Unlock ဖြစ်မည်";
+  return "မရရှိသေးပါ";
+}
+function pfFrameKind(f){
+  var t = String(f.unlockType || "").toLowerCase();
+  if(t.indexOf("account") >= 0) return "account";
+  if(t.indexOf("random") >= 0 || t.indexOf("ကျပန်း") >= 0) return "random";
+  return "game";
+}
+function renderProfile(){
+  var root = $("pfRoot"); if(!root) return;
+  initProfileActions();
+  if(!authToken){
+    pfData = null; pfToken = null;
+    root.innerHTML =
+      '<div class="pf-hero"><div class="pf-avatar-outer">' +
+      '<div class="pf-avatar-ring"><div class="avatar-img" id="profileAvatar">🔧</div></div></div>' +
+      '<p class="pf-name" id="profileName">အကောင့်မဝင်ရသေးပါ</p>' +
+      '<div class="pf-chips"><span class="pf-chip">Game ID: <b class="num" id="profileGameId">—</b></span>' +
+      '<span class="pf-chip" id="profileRank">Rank: —</span></div>' +
+      '<p class="pf-bio" id="profileFrame">Avatar Frame: မရှိသေးပါ</p>' +
+      '<p class="pf-bio">Profile ပြင်ဆင်ရန် အရင် အကောင့်ဝင်ပါ။</p></div>';
+    renderMilestones();
+    return;
+  }
+  if(!pfData || pfToken !== authToken){
+    if(!root.querySelector(".pf-hero"))
+      root.innerHTML = '<p class="sub">Profile တင်နေပါတယ်…</p>';
+    fetchProfile(false);
+    renderMilestones();
+    return;
+  }
+  var p = pfData;
+  /* Preserve open sections + grid scroll across re-renders. */
+  var openSecs = {}, scrolls = {};
+  Array.prototype.forEach.call(root.querySelectorAll("details[data-pf-sec]"), function(d){
+    if(d.open) openSecs[d.getAttribute("data-pf-sec")] = true;
+  });
+  Array.prototype.forEach.call(root.querySelectorAll("[data-pf-scroll]"), function(el){
+    scrolls[el.getAttribute("data-pf-scroll")] = el.scrollTop;
+  });
+  var frame = pfEquippedFrame(p);
+  var ch = pfEquippedCharacter(p);
+  var outfit = pfEquippedOutfit(p);
+  var preset = p.presetAvatar != null && p.presetAvatar !== ""
+    ? pfPresetInfo(p, p.presetAvatar) : null;
+  var completed = p.completedLevels != null ? p.completedLevels : completedLevels();
+  var themes = p.availableThemes || [];
+  var equippedTheme = null, i;
+  for(i = 0; i < themes.length; i++) if(themes[i].equipped) equippedTheme = themes[i];
+  if(!equippedTheme && p.profileTheme)
+    for(i = 0; i < themes.length; i++)
+      if(themes[i].id === p.profileTheme) equippedTheme = themes[i];
+  var floating = equippedTheme &&
+    String(equippedTheme.id).indexOf("floating") >= 0;
+  var xpInto = p.accountXpIntoLevel, xpNext = p.accountXpForNextLevel;
+  var prog = p.accountLevelProgress;
+  if(prog == null && xpInto != null && xpNext) prog = xpInto / xpNext;
+  if(prog != null && prog > 1) prog = prog / 100;
+  prog = Math.max(0, Math.min(1, prog || 0));
+  var rankLabel = (p.rank && (p.rank.labelMy || p.rank.label || p.rank.nameMy)) || "—";
+  var lvl50 = p.accountLevel50Frame || {};
+  var avatarInner;
+  if(p.hasPhoto && pfPhotoBlobUrl)
+    avatarInner = '<img src="' + pfPhotoBlobUrl + '" alt="">';
+  else if(preset)
+    avatarInner = esc(preset.icon || pfInitial(p.displayName));
+  else
+    avatarInner = esc(pfInitial(p.displayName));
+  var avatarStyle = (!p.hasPhoto && preset)
+    ? ' style="background:linear-gradient(145deg,' + preset.color + ',#1e3a5f)"' : "";
+  var html = "";
+  html += '<div class="pf-hero' + (floating ? " pf-theme-floating" : "") + '">' +
+    (floating ? pfToolIcons() : "") +
+    '<div class="pf-avatar-outer"><div class="pf-avatar-ring' + pfEffectClass(frame) +
+    '" style="' + pfRingStyle(frame) + '">' +
+    '<div class="avatar-img" id="profileAvatar"' + avatarStyle + '>' + avatarInner + '</div></div>' +
+    '<button class="pf-cam" data-pf="photo" aria-label="ပရိုဖိုင်ဓာတ်ပုံ ပြောင်းမည်" title="ဓာတ်ပုံ ပြောင်းမည်">' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">' +
+    '<path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.6"/></svg></button></div>' +
+    '<p class="pf-name" id="profileName">' + esc(p.displayName || "ကစားသမား") + '</p>' +
+    (p.bio ? '<p class="pf-bio">' + esc(p.bio) + '</p>' : "") +
+    '<div class="pf-chips">' +
+    '<span class="pf-chip">Game ID: <b class="num" id="profileGameId">' + esc(p.gameId || "—") + '</b>' +
+    (p.gameId ? '<button data-pf="copy-id" aria-label="Game ID ကူးမည်">ကူးမည်</button>' : "") + '</span>' +
+    '<span class="pf-chip" id="profileRank">⚔️ ' + esc(rankLabel) + '</span>' +
+    '<span class="pf-chip gold">🪙 ' + money(p.goldCoins != null ? p.goldCoins : G.coins) + '</span>' +
+    (lvl50.claimed ? '<span class="pf-chip gold">🏆 Account Level ၅၀ Frame ရရှိပြီး</span>' : "") +
+    '</div>' +
+    '<p class="pf-bio" id="profileFrame">Avatar Frame: ' +
+    esc(frame ? (frame.nameMy || frame.id) : "မရှိသေးပါ") + '</p>' +
+    '<div class="pf-acct"><div class="pf-acct-head">' +
+    '<div class="pf-acct-badge"><span><small>ACCOUNT</small><b>' + mm(p.accountLevel || 1) + '</b></span></div>' +
+    '<div class="pf-xp"><div class="row"><span>Account Level ' + mm(p.accountLevel || 1) + '</span>' +
+    '<span>' + (xpInto != null && xpNext
+      ? mm(xpInto) + " / " + mm(xpNext) + " XP"
+      : mm(p.accountXp || 0) + " XP") + '</span></div>' +
+    '<div class="pf-xpbar"><i style="width:' + Math.round(prog * 100) + '%"></i></div>' +
+    '<div class="row" style="margin:5px 0 0"><span>' +
+    (lvl50.claimed ? "🏆 Level ၅၀ အထူး Frame ရရှိပြီးပါပြီ"
+      : "Account Level ၅၀ တွင် အထူး Frame ရရှိမည်") + '</span></div>' +
+    '</div></div></div>' +
+    '<div class="pf-stats">' +
+    '<div class="pf-stat"><b>' + mm(p.level != null ? p.level : completed) + '</b><small>Game Level</small></div>' +
+    '<div class="pf-stat"><b>' + mm(completed) + ' / ၁၀၀</b><small>ပြီးဆုံးအဆင့်</small></div>' +
+    '<div class="pf-stat"><b>⭐ ' + mm(p.totalStars || 0) + '</b><small>ကြယ်စုစုပေါင်း</small></div>' +
+    '<div class="pf-stat"><b>' + esc(ch.nameMy || "—") + '</b><small>ဇာတ်ကောင်</small></div>' +
+    '</div></div>';
+  /* Name + photo + preset */
+  var nameStatus = p.freeNameChangeAvailable
+    ? "ပထမအကြိမ် အခမဲ့ ပြောင်းနိုင်ပါသည်။"
+    : (p.nameChangeCards > 0
+      ? "Name Change Card " + mm(p.nameChangeCards) + " ကတ် ရှိပါသည်။ ပြောင်းလျှင် ၁ ကတ် သုံးပါမည်။"
+      : "Name Change Card လိုအပ်ပါသည်။ Shop တွင် " + money(4500) + " Gold Coin ဖြင့် ဝယ်နိုင်ပါသည်။");
+  html += '<details class="pf-sec" data-pf-sec="name"' + (openSecs.name ? " open" : "") + '>' +
+    '<summary>✏️ အမည်နှင့် ဓာတ်ပုံ<span class="pf-sum-sub">' + esc(p.displayName || "") + '</span></summary>' +
+    '<div class="pf-sec-body"><p class="pf-note">' + esc(nameStatus) + '</p>' +
+    '<div class="pf-row"><input id="pfNameInput" maxlength="40" value="' +
+    esc(p.displayName || "") + '" placeholder="အမည်အသစ် ရေးပါ" aria-label="အမည်အသစ်">' +
+    '<button class="pf-btn" data-pf="name">ပြောင်းမည်</button></div>' +
+    '<div class="pf-row" style="margin-top:10px">' +
+    '<button class="pf-btn ghost2" data-pf="photo" style="flex:1">📷 ဓာတ်ပုံ ပြောင်းမည်</button></div>';
+  var presets = p.presetAvatars || [];
+  if(presets.length){
+    html += '<p class="pf-note" style="margin-top:14px">အသင့်သုံး Avatar ရွေးရန်</p><div class="pf-presets">' +
+      presets.map(function(raw){
+        var info = pfPresetInfo(p, raw);
+        var eq = String(p.presetAvatar) === String(info.id);
+        return '<button class="pf-preset' + (eq ? " equipped" : "") + '" data-pf="preset" data-id="' +
+          esc(info.id) + '" title="' + esc(info.nameMy) + '" aria-label="' + esc(info.nameMy) +
+          '" style="background:linear-gradient(145deg,' + info.color + ',#1e3a5f)">' +
+          esc(info.icon || pfInitial(info.nameMy || p.displayName)) + '</button>';
+      }).join("") + '</div>';
+  }
+  html += '</div></details>';
+  /* Characters */
+  var chars = p.characters || [];
+  var ownedChars = p.ownedCharacters ||
+    chars.filter(function(c){ return c.owned; }).map(function(c){ return c.id; });
+  var firstFree = !ownedChars.length && !p.equippedCharacter;
+  html += '<details class="pf-sec" data-pf-sec="chars"' + (openSecs.chars ? " open" : "") + '>' +
+    '<summary>🧑 ဇာတ်ကောင် ရွေးရန်<span class="pf-sum-sub">' + esc(ch.nameMy || "") + '</span></summary>' +
+    '<div class="pf-sec-body"><p class="pf-note">' +
+    (firstFree ? "ပထမဆုံး ဇာတ်ကောင်ကို အခမဲ့ ရွေးနိုင်ပါသည်။ နောက်ထပ် ဇာတ်ကောင်တစ်ခုလျှင် " +
+        money(8666) + " Gold Coin ကျသင့်ပါမည်။"
+      : "ဇာတ်ကောင်အသစ် တစ်ခုလျှင် " + money(8666) + " Gold Coin ကျသင့်ပါမည်။") +
+    '</p><div class="pf-grid pf-chars">' +
+    chars.map(function(c){
+      var eq = !!c.equipped || c.id === p.equippedCharacter;
+      var price = eq ? '<span class="pf-price owned">သုံးနေသည်</span>'
+        : c.owned ? '<span class="pf-price owned">ပိုင်ဆိုင်ပြီး</span>'
+        : firstFree ? '<span class="pf-price free">အခမဲ့</span>'
+        : '<span class="pf-price">🪙 ' + money(8666) + '</span>';
+      return '<button class="pf-item' + (eq ? " equipped" : "") + '" data-pf="character" data-id="' +
+        esc(c.id) + '">' + (eq ? '<span class="pf-eq-tag">ရွေးပြီး</span>' : "") +
+        pfCharSVG(c, outfit) +
+        '<span class="pf-it-name">' + esc(c.nameMy || c.id) + '</span>' +
+        '<span class="pf-it-sub">' + (pfIsFemale(c) ? "အမျိုးသမီး" : "အမျိုးသား") +
+        (c.descMy ? " · " + esc(c.descMy) : "") + '</span>' + price + '</button>';
+    }).join("") + '</div></div></details>';
+  /* Outfits */
+  var outfits = (p.outfits || []).filter(function(o){
+    if(pfOutfitFilter === "free") return !o.price;
+    if(pfOutfitFilter === "owned") return !!o.owned;
+    return true;
+  });
+  html += '<details class="pf-sec" data-pf-sec="outfits"' + (openSecs.outfits ? " open" : "") + '>' +
+    '<summary>👕 ဝတ်စုံ ရွေးရန်<span class="pf-sum-sub">' +
+    esc(outfit.nameMy || "") + '</span></summary>' +
+    '<div class="pf-sec-body"><p class="pf-note">ဝတ်စုံတစ်ခုတည်းကို အမျိုးသား / အမျိုးသမီး ' +
+    'ဇာတ်ကောင်အလိုက် ပုံစံကွဲ၍ ဝတ်ဆင်နိုင်ပါသည်။ အခမဲ့ ဝတ်စုံ ၂၀ မျိုး ပါဝင်ပါသည်။</p>' +
+    '<div class="pf-filters">' +
+    [["all", "အားလုံး"], ["free", "အခမဲ့"], ["owned", "ပိုင်ဆိုင်ပြီး"]].map(function(f){
+      return '<button data-pf="outfit-filter" data-id="' + f[0] + '"' +
+        (pfOutfitFilter === f[0] ? ' class="on"' : "") + '>' + f[1] + '</button>';
+    }).join("") + '</div>' +
+    '<div class="pf-grid pf-outfits pf-scroll" data-pf-scroll="outfits">' +
+    (outfits.length ? outfits.map(function(o){
+      var eq = !!o.equipped || o.id === p.equippedOutfit;
+      var price = eq ? '<span class="pf-price owned">ဝတ်နေသည်</span>'
+        : o.owned ? '<span class="pf-price owned">ပိုင်ဆိုင်ပြီး</span>'
+        : !o.price ? '<span class="pf-price free">အခမဲ့</span>'
+        : '<span class="pf-price">🪙 ' + money(o.price) + '</span>';
+      return '<button class="pf-item' + (eq ? " equipped" : "") + '" data-pf="outfit" data-id="' +
+        esc(o.id) + '">' + (eq ? '<span class="pf-eq-tag">ရွေးပြီး</span>' : "") +
+        pfCharSVG(ch, o, "pf-outfit-svg") +
+        '<div class="pf-swatch" style="background:linear-gradient(90deg,' +
+        pfColor(o.primary, "#0ea5e9") + ' 0 45%,' + pfColor(o.secondary, "#1e3a5f") +
+        ' 45% 75%,' + pfColor(o.accent, "#fbbf24") + ' 75% 100%)"></div>' +
+        '<span class="pf-it-name">' + esc(o.nameMy || o.id) + '</span>' +
+        (o.tier ? '<span class="pf-it-sub">' + esc(o.tier) + '</span>' : "") +
+        price + '</button>';
+    }).join("") : '<p class="pf-note">ဒီအမျိုးအစားတွင် ဝတ်စုံ မရှိသေးပါ။</p>') +
+    '</div></div></details>';
+  /* Frames */
+  var frames = (p.availableFrames || []).filter(function(f){
+    if(pfFrameFilter === "owned") return !!f.owned;
+    if(pfFrameFilter === "animated") return !!f.animated;
+    if(pfFrameFilter === "all") return true;
+    return pfFrameKind(f) === pfFrameFilter;
+  });
+  html += '<details class="pf-sec" data-pf-sec="frames"' + (openSecs.frames ? " open" : "") + '>' +
+    '<summary>🖼️ Avatar Frame<span class="pf-sum-sub">' +
+    esc(frame ? (frame.nameMy || frame.id) : "မရှိသေးပါ") + '</span></summary>' +
+    '<div class="pf-sec-body"><div class="pf-filters">' +
+    [["all", "အားလုံး"], ["owned", "ပိုင်ဆိုင်ပြီး"], ["game", "Game Level"],
+     ["account", "Account Level"], ["random", "ကျပန်း"], ["animated", "လှုပ်ရှားမှု"]].map(function(f){
+      return '<button data-pf="frame-filter" data-id="' + f[0] + '"' +
+        (pfFrameFilter === f[0] ? ' class="on"' : "") + '>' + f[1] + '</button>';
+    }).join("") + '</div>' +
+    '<div class="pf-grid pf-frames pf-scroll" data-pf-scroll="frames">' +
+    (frames.length ? frames.map(function(f){
+      var eq = !!f.equipped || f.id === p.avatarFrame;
+      return '<button class="pf-item' + (eq ? " equipped" : "") +
+        (f.owned ? "" : " locked") + '" data-pf="frame" data-id="' + esc(f.id) + '">' +
+        (eq ? '<span class="pf-eq-tag">ရွေးပြီး</span>' : "") +
+        '<div class="pf-ring' + pfEffectClass(f) + '" style="' + pfRingStyle(f) +
+        '"><i>' + esc(pfInitial(p.displayName)) + '</i></div>' +
+        '<span class="pf-it-name">' + esc(f.nameMy || f.id) + '</span>' +
+        '<span class="pf-it-sub">' + (f.animated ? "✨ လှုပ်ရှားမှုပါ · " : "") +
+        esc(eq ? "သုံးနေသည်" : pfFrameLockText(f)) + '</span></button>';
+    }).join("") : '<p class="pf-note">ဒီအမျိုးအစားတွင် Frame မရှိသေးပါ။</p>') +
+    '</div></div></details>';
+  /* Themes */
+  html += '<details class="pf-sec" data-pf-sec="themes"' + (openSecs.themes ? " open" : "") + '>' +
+    '<summary>🎨 Profile Theme<span class="pf-sum-sub">' +
+    esc(equippedTheme ? (equippedTheme.nameMy || equippedTheme.id) : "ပုံမှန်") + '</span></summary>' +
+    '<div class="pf-sec-body">' +
+    (themes.length ? themes.map(function(t){
+      var eq = !!t.equipped || t.id === p.profileTheme;
+      var isFloating = String(t.id).indexOf("floating") >= 0;
+      var locked = !t.owned && !eq;
+      var lockText = isFloating && completed < 100
+        ? "အဆင့် ၁၀၀ တွင် Unlock ဖြစ်မည် (လက်ရှိ " + mm(completed) + " / ၁၀၀)"
+        : t.unlockLevel != null
+          ? "အဆင့် " + mm(t.unlockLevel) + " တွင် Unlock ဖြစ်မည်"
+          : "မရရှိသေးပါ";
+      return '<button class="pf-theme-card' + (eq ? " equipped" : "") +
+        '" data-pf="theme" data-id="' + esc(t.id) + '" style="margin-bottom:10px">' +
+        (isFloating ? pfToolIcons() : "") +
+        (locked ? '<span class="pf-lock">🔒</span>' : "") +
+        '<b>' + esc(t.nameMy || t.id) + '</b><small>' +
+        (eq ? "✅ သုံးနေသော Theme ဖြစ်ပါသည်"
+          : locked ? esc(lockText)
+          : "နှိပ်၍ သုံးနိုင်ပါသည်") + '</small></button>';
+    }).join("") : '<p class="pf-note">Theme မရှိသေးပါ။</p>') +
+    '</div></details>';
+  root.innerHTML = html;
+  Array.prototype.forEach.call(root.querySelectorAll("[data-pf-scroll]"), function(el){
+    var v = scrolls[el.getAttribute("data-pf-scroll")];
+    if(v) el.scrollTop = v;
+  });
+  pfLoadPhoto(p);
   renderMilestones();
 }
+function pfFind(list, id){
+  list = list || [];
+  for(var i = 0; i < list.length; i++)
+    if(String(list[i].id) === String(id)) return list[i];
+  return null;
+}
+function pfHandleAction(action, id, btn){
+  var p = pfData;
+  if(action === "retry"){ fetchProfile(true); return; }
+  if(!p) return;
+  if(action === "photo"){
+    var input = $("profilePhoto");
+    if(input) input.click();
+    return;
+  }
+  if(action === "copy-id"){
+    var gid = p.gameId || "";
+    function copied(){ toast("📋 Game ID ကူးပြီးပါပြီ: " + gid, "good"); }
+    if(navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(gid).then(copied).catch(function(){ toast(gid); });
+    else toast(gid);
+    return;
+  }
+  if(action === "outfit-filter"){ pfOutfitFilter = id; renderProfile(); return; }
+  if(action === "frame-filter"){ pfFrameFilter = id; renderProfile(); return; }
+  if(action === "name"){
+    var name = ($("pfNameInput") || {}).value || "";
+    name = name.trim();
+    if(!name){ toast("⚠️ အမည်အသစ် ရေးပါ", "bad"); return; }
+    if(name === p.displayName){ toast("အမည်က လက်ရှိအမည်နှင့် တူနေပါသည်"); return; }
+    var proceed = function(){
+      pfPost("/api/profile/name", {displayName:name}, "အမည် ပြောင်းပြီးပါပြီ");
+    };
+    if(!p.freeNameChangeAvailable && p.nameChangeCards > 0)
+      pfConfirm("အမည် ပြောင်းမည်",
+        "Name Change Card ၁ ကတ် သုံးပါမည်။ အမည်အသစ်မှာ “" + name + "” ဖြစ်ပါသည်။",
+        "ကတ်သုံး၍ ပြောင်းမည်").then(function(ok){ if(ok) proceed(); });
+    else proceed();
+    return;
+  }
+  if(action === "preset"){
+    pfPost("/api/profile/preset-avatar", {presetAvatar:id}, "Avatar ပြောင်းပြီးပါပြီ");
+    return;
+  }
+  if(action === "character"){
+    var c = pfFind(p.characters, id); if(!c) return;
+    if(c.equipped || c.id === p.equippedCharacter) return;
+    var ownedChars = p.ownedCharacters ||
+      (p.characters || []).filter(function(x){ return x.owned; });
+    var free = !c.owned && !ownedChars.length && !p.equippedCharacter;
+    var goChar = function(){
+      pfPost("/api/profile/character", {characterId:id},
+        (c.nameMy || "ဇာတ်ကောင်") + " ရွေးပြီးပါပြီ");
+    };
+    if(!c.owned && !free)
+      pfConfirm("ဇာတ်ကောင် ဝယ်မည်",
+        "“" + (c.nameMy || id) + "” ကို " + money(8666) +
+        " Gold Coin ဖြင့် ဝယ်ယူမည်။ လက်ကျန် " +
+        money(p.goldCoins != null ? p.goldCoins : G.coins) + " Gold Coin ရှိပါသည်။",
+        "ဝယ်ယူမည်").then(function(ok){ if(ok) goChar(); });
+    else goChar();
+    return;
+  }
+  if(action === "outfit"){
+    var o = pfFind(p.outfits, id); if(!o) return;
+    if(o.equipped || o.id === p.equippedOutfit) return;
+    var goOutfit = function(){
+      pfPost("/api/profile/outfit", {outfitId:id},
+        (o.nameMy || "ဝတ်စုံ") + " ဝတ်ဆင်ပြီးပါပြီ");
+    };
+    if(!o.owned && o.price)
+      pfConfirm("ဝတ်စုံ ဝယ်မည်",
+        "“" + (o.nameMy || id) + "” ကို " + money(o.price) +
+        " Gold Coin ဖြင့် ဝယ်ယူမည်။ လက်ကျန် " +
+        money(p.goldCoins != null ? p.goldCoins : G.coins) + " Gold Coin ရှိပါသည်။",
+        "ဝယ်ယူမည်").then(function(ok){ if(ok) goOutfit(); });
+    else goOutfit();
+    return;
+  }
+  if(action === "frame"){
+    var f = pfFind(p.availableFrames, id); if(!f) return;
+    if(f.equipped || f.id === p.avatarFrame) return;
+    if(!f.owned){ toast("🔒 " + pfFrameLockText(f), "bad"); return; }
+    pfPost("/api/profile/frame", {avatarFrame:id}, "Avatar Frame ပြောင်းပြီးပါပြီ");
+    return;
+  }
+  if(action === "theme"){
+    var t = pfFind(p.availableThemes, id); if(!t) return;
+    if(t.equipped || t.id === p.profileTheme) return;
+    if(!t.owned){
+      var completed = p.completedLevels != null ? p.completedLevels : completedLevels();
+      toast("🔒 " + (String(t.id).indexOf("floating") >= 0 && completed < 100
+        ? "အဆင့် ၁၀၀ တွင် Unlock ဖြစ်မည်"
+        : t.unlockLevel != null
+          ? "အဆင့် " + mm(t.unlockLevel) + " တွင် Unlock ဖြစ်မည်"
+          : "မရရှိသေးပါ"), "bad");
+      return;
+    }
+    pfPost("/api/profile/theme", {themeId:id}, "Profile Theme ပြောင်းပြီးပါပြီ");
+    return;
+  }
+}
+/* Square-crop to 256x256 JPEG on canvas, then upload. */
+function saveProfilePhoto(){
+  var input = $("profilePhoto");
+  var file = input && input.files && input.files[0];
+  if(!file){ toast("⚠️ ပရိုဖိုင်ဓာတ်ပုံ ရွေးပါ", "bad"); return; }
+  if(!authToken){ toast("အကောင့်ဝင်ပါ", "bad"); return; }
+  var objUrl = URL.createObjectURL(file);
+  var img = new Image();
+  img.onerror = function(){
+    URL.revokeObjectURL(objUrl);
+    toast("⚠️ ပုံ ဖတ်၍ မရပါ။ JPG / PNG ပုံ ရွေးပေးပါ", "bad");
+  };
+  img.onload = function(){
+    try{
+      var side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+      var sx = ((img.naturalWidth || img.width) - side) / 2;
+      var sy = ((img.naturalHeight || img.height) - side) / 2;
+      var c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      c.getContext("2d").drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+      var dataUrl = c.toDataURL("image/jpeg", 0.88);
+      URL.revokeObjectURL(objUrl);
+      try{ localStorage.setItem("prg_profile_photo", dataUrl); }catch(e){}
+      pfPhotoKey = null;
+      if(pfPhotoBlobUrl && pfPhotoBlobUrl.indexOf("blob:") === 0)
+        URL.revokeObjectURL(pfPhotoBlobUrl);
+      pfPhotoBlobUrl = dataUrl;
+      pfPaintPhoto();
+      pfPost("/api/profile/photo",
+        {photoBase64:dataUrl.split(",")[1], mimeType:"image/jpeg"},
+        "ပရိုဖိုင်ဓာတ်ပုံ ပြောင်းပြီးပါပြီ").then(function(){
+          pfPhotoKey = null;
+          if(pfData) pfLoadPhoto(pfData);
+        });
+    }catch(e){
+      URL.revokeObjectURL(objUrl);
+      toast("⚠️ ပုံ ပြင်ဆင်၍ မရပါ", "bad");
+    }
+    if(input) input.value = "";
+  };
+  img.src = objUrl;
+}
+function initProfileActions(){
+  var root = $("pfRoot");
+  if(root && !root.__pfWired){
+    root.__pfWired = true;
+    root.addEventListener("click", function(e){
+      var btn = e.target.closest ? e.target.closest("[data-pf]") : null;
+      if(!btn) return;
+      pfHandleAction(btn.getAttribute("data-pf"), btn.getAttribute("data-id"), btn);
+    });
+  }
+  var input = $("profilePhoto");
+  if(input && !input.__pfWired){
+    input.__pfWired = true;
+    input.addEventListener("change", saveProfilePhoto);
+  }
+}
+
 function renderMilestones(){
   var el = $("milestoneList"); if(!el) return;
   var done = completedLevels();
@@ -6029,19 +6896,6 @@ function claimMilestone(level){
       renderProfile(); refreshShop(true);
     })
     .catch(function(e){ toast("⚠️ " + (e.message || "Reward ရယူ၍ မရသေးပါ"), "bad"); });
-}
-function saveProfilePhoto(){
-  var file = $("profilePhoto").files[0];
-  if(!file){ toast("⚠️ ပရိုဖိုင်ဓာတ်ပုံ ရွေးပါ", "bad"); return; }
-  slipToBase64(file).then(function(img){
-    try{ localStorage.setItem("prg_profile_photo", img.base64); }catch(e){}
-    renderProfile();
-    if(authToken){
-      return api("/api/profile/photo", {method:"POST",
-        body:{photoBase64:img.base64}}).catch(function(){});
-    }
-  }).then(function(){ toast("✅ Profile သိမ်းပြီးပါပြီ", "good"); })
-  .catch(function(e){ toast("⚠️ " + (e.message || ""), "bad"); });
 }
 function refreshFriends(){
   renderProfile();
@@ -6123,8 +6977,7 @@ function sendChat(text){
     .catch(function(e){ toast("⚠️ " + (e.message || "စာ ပို့၍ မရပါ"), "bad"); });
 }
 function initProfileUI(){
-  var save = $("profileSave");
-  if(save && !save.onclick) save.onclick = saveProfilePhoto;
+  initProfileActions();
   var add = $("friendAdd");
   if(add && !add.onclick) add.onclick = function(){
     var gid = $("friendGameId").value.trim().toUpperCase();
