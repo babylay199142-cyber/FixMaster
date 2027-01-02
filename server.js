@@ -7817,7 +7817,17 @@ multiplayer.registerMultiplayerRoutes(app, {
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: '1h',
   setHeaders(res, filePath) {
-    if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache');
+    // index.html, the PWA manifest and the service worker must always be
+    // revalidated so game/PWA updates reach players immediately. This is
+    // static-file serving only; no API route or Android behaviour changes.
+    if (filePath.endsWith('index.html') ||
+        filePath.endsWith('manifest.json') ||
+        filePath.endsWith('sw.js')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+    if (filePath.endsWith('manifest.json')) {
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    }
   },
 }));
 app.get('*', (req, res) => {
