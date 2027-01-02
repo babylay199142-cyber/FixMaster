@@ -259,6 +259,20 @@ function registerMultiplayerRoutes(app, deps) {
 
   // Returns true when unlocked; otherwise writes the 403 gate response.
   function gateOr403(player, res) {
+    // Penalty lock: 1-hour account lock closes Multiplayer entirely.
+    const lockedUntil = Number(player && player.locked_until) || 0;
+    if (lockedUntil > nowMs()) {
+      res.status(423).json({
+        ok: false, code: 'ACCOUNT_LOCKED', penaltyLocked: true,
+        lockedUntil: new Date(lockedUntil).toISOString(),
+        lockedUntilMs: lockedUntil,
+        lockRemainingSec: Math.ceil((lockedUntil - nowMs()) / 1000),
+        tutorialOnly: true,
+        error: 'အကောင့် ၁ နာရီ ပိတ်ထားပါသည်။ Multiplayer Mode ' +
+          'ပိတ်ထားပြီး Tutorial / Setting / Knowledge Mode သာ ပွင့်ပါသည်။',
+      });
+      return false;
+    }
     const completed = completedOf(player);
     if (completed >= UNLOCK_COMPLETED) return true;
     res.status(403).json({

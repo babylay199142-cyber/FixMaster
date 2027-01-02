@@ -752,6 +752,19 @@ function registerSocialRoutes(app, deps) {
     sniffImageMime, publicInventoryRow, rankOf, insertCoinTransaction } = deps;
 
   const iso = (ms) => (ms == null ? null : new Date(Number(ms)).toISOString());
+  // Penalty lock (1 hour): shop-like spending and reward claims are
+  // closed server-side while locked; Tutorial/Setting/Knowledge stay open.
+  function penaltyLockedResponse(player, res) {
+    const until = Number(player && player.locked_until) || 0;
+    if (!(until > nowMs())) return false;
+    res.status(423).json({ ok: false, code: 'ACCOUNT_LOCKED',
+      penaltyLocked: true, tutorialOnly: true,
+      lockedUntil: iso(until), lockedUntilMs: until,
+      lockRemainingSec: Math.ceil((until - nowMs()) / 1000),
+      error: 'အကောင့် ၁ နာရီ ပိတ်ထားပါသည်။ Tutorial / Setting / ' +
+        'Knowledge Mode သာ ပွင့်ပါသည်။' });
+    return true;
+  }
   const bodyOf = (req) => (req.body && typeof req.body === 'object' ? req.body : {});
   const lowHigh = (a, b) => [Math.min(Number(a), Number(b)),
     Math.max(Number(a), Number(b))];
@@ -1441,6 +1454,7 @@ function registerSocialRoutes(app, deps) {
   app.post('/api/profile/name', asyncHandler(async (req, res) => {
     const player = await requirePlayer(req, res);
     if (!player) return;
+    if (penaltyLockedResponse(player, res)) return;
     const body = bodyOf(req);
     const raw = body.displayName !== undefined ? body.displayName : body.name;
     if (raw === undefined) {
@@ -1501,6 +1515,7 @@ function registerSocialRoutes(app, deps) {
   app.post('/api/profile/character', asyncHandler(async (req, res) => {
     const player = await requirePlayer(req, res);
     if (!player) return;
+    if (penaltyLockedResponse(player, res)) return;
     const body = bodyOf(req);
     const characterId = String(body.characterId || body.id || '');
     const catalogs = await mergedCatalogs();
@@ -1558,6 +1573,7 @@ function registerSocialRoutes(app, deps) {
   app.post('/api/profile/outfit', asyncHandler(async (req, res) => {
     const player = await requirePlayer(req, res);
     if (!player) return;
+    if (penaltyLockedResponse(player, res)) return;
     const body = bodyOf(req);
     const outfitId = String(body.outfitId || body.id || '');
     const catalogs = await mergedCatalogs();
@@ -1717,6 +1733,7 @@ function registerSocialRoutes(app, deps) {
     asyncHandler(async (req, res) => {
       const player = await requirePlayer(req, res);
       if (!player) return;
+      if (penaltyLockedResponse(player, res)) return;
       await withPlayerLock(player.id, async () => {
         const row = await profileRowById(player.id);
         if (Number(row.account_level50_frame_claimed)) {
@@ -2491,6 +2508,7 @@ function registerSocialRoutes(app, deps) {
   app.post('/api/rewards/claim', asyncHandler(async (req, res) => {
     const player = await requirePlayer(req, res);
     if (!player) return;
+    if (penaltyLockedResponse(player, res)) return;
     const level = Number(bodyOf(req).level);
     if (!MILESTONE_LEVELS.includes(level)) {
       return res.status(400).json({ ok: false, code: 'INVALID_MILESTONE',

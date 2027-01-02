@@ -3531,8 +3531,12 @@ function lockedResponse(res, player, atMs) {
   return res.status(423).json({
     ok: false,
     code: 'ACCOUNT_LOCKED',
-    error: 'Gold Coin မလုံလောက်သဖြင့် အကောင့် ၁ နာရီ ပိတ်ထားပါသည်။ ' +
-      'ထိုအချိန်အတွင်း Tutorial / Learning Mode ဖြင့်သာ လေ့လာလေ့ကျင့်နိုင်ပါသည်။',
+    error: 'အကောင့် ၁ နာရီ ပိတ်ထားပါသည်။ ' +
+      'ထိုအချိန်အတွင်း Tutorial / Setting / Knowledge Mode ဖြင့်သာ ' +
+      'လေ့လာလေ့ကျင့်နိုင်ပါသည်။ Level / Shop / Multiplayer / Trade ' +
+      'Mode များ ပိတ်ထားပါသည်။',
+    penaltyLocked: true,
+    lockReason: 'penalty_lock',
     ...accountFields(player, atMs),
   });
 }
@@ -4551,7 +4555,7 @@ app.post('/api/level-result', asyncHandler(async (req, res) => {
         ' (or send a catalog modelId)',
     });
   }
-  const outcome = String(body.outcome || '').trim().toLowerCase();
+  let outcome = String(body.outcome || '').trim().toLowerCase();
   if (!LEVEL_OUTCOMES.includes(outcome)) {
     return res.status(400).json({
       error: 'outcome must be one of: ' + LEVEL_OUTCOMES.join(', '),
@@ -4559,6 +4563,19 @@ app.post('/api/level-result', asyncHandler(async (req, res) => {
   }
   let severity = body.severity == null ? null
     : String(body.severity).trim().toLowerCase();
+  // PENALTY RULE (2027-01-02 owner instruction): 3+ mistaken repairs
+  // damage the customer's phone. The server forces damaged/severe no
+  // matter what outcome the client claims, and locks the account for
+  // 1 hour even if compensation is paid in full. A client that lies
+  // about the outcome cannot dodge the penalty; only under-reporting
+  // the mistake count itself is beyond server sight, and the client
+  // kicks the player out of the match at the 3rd mistake.
+  const penaltyDamage = mistakes >= 3;
+  if (penaltyDamage) {
+    outcome = 'damaged';
+    severity = 'severe';
+    stars = 0;
+  }
   if (severity !== null && !(severity in SEVERITY_MULTIPLIERS)) {
     return res.status(400).json({
       error: 'severity must be one of: ' + Object.keys(SEVERITY_MULTIPLIERS).join(', '),
@@ -4734,8 +4751,15 @@ app.post('/api/level-result', asyncHandler(async (req, res) => {
 
     const balanceAfter = balanceBefore + coinDelta;
     const unpaidCompensation = compensationDue - compensationPaid;
-    // Lock only when compensation could not be paid in full.
-    const lockedUntil = unpaidCompensation > 0 ? atMs + econ().lockMinutes * 60 * 1000 : null;
+    // Lock for 1 hour when (a) 3+ mistakes damaged the phone, even if
+    // compensation was paid in full, or (b) compensation could not be
+    // paid in full. Message-only with continued play must never happen.
+    const penaltyLocked = penaltyDamage || unpaidCompensation > 0;
+    const lockedUntil = penaltyLocked
+      ? atMs + Math.max(60, econ().lockMinutes) * 60 * 1000 : null;
+    const lockReason = penaltyDamage
+      ? (unpaidCompensation > 0 ? 'mistakes_3_plus_unpaid' : 'mistakes_3_plus')
+      : (unpaidCompensation > 0 ? 'compensation_unpaid' : null);
 
     const overrides = {
       goldCoins: balanceAfter,
@@ -4778,6 +4802,9 @@ app.post('/api/level-result', asyncHandler(async (req, res) => {
       lockedUntilMs: acct.lockedUntilMs,
       lockRemainingSec: acct.lockRemainingSec,
       tutorialOnly: acct.tutorialOnly,
+      penaltyLocked,
+      lockReason,
+      mistakes,
       reputation: acct.reputation,
       usedItems: wornItems,
       itemEffects: checkedItems ? checkedItems.effects : null,
@@ -5259,6 +5286,7 @@ function newOrderCode() {
 app.post('/api/coin-orders', asyncHandler(async (req, res) => {
   const authed = await playerFromReq(req);
   if (!authed) return res.status(401).json({ error: 'အကောင့် ဝင်ရောက်ထားခြင်း မရှိပါ။' });
+  if (isLocked(authed, nowMs())) return lockedResponse(res, authed, nowMs());
   if (!actionRateOk('coin-order-create:' + authed.id, 10, 60 * 60 * 1000)) {
     return rateLimited(res);
   }
@@ -5315,6 +5343,7 @@ app.post('/api/coin-orders', asyncHandler(async (req, res) => {
 app.post('/api/coin-orders/:id/submit', asyncHandler(async (req, res) => {
   const authed = await playerFromReq(req);
   if (!authed) return res.status(401).json({ error: 'အကောင့် ဝင်ရောက်ထားခြင်း မရှိပါ။' });
+  if (isLocked(authed, nowMs())) return lockedResponse(res, authed, nowMs());
   if (!actionRateOk('coin-order-submit:' + authed.id, 20, 60 * 60 * 1000)) {
     return rateLimited(res);
   }
@@ -6475,13 +6504,14 @@ app.get('/api/certificate/verify/:code', verifyRateLimit, asyncHandler(async (re
 // in the config table (key 'app_version', JSON) so future updates need
 // no code change; defaults below apply until the owner overrides them.
 const APP_VERSION_DEFAULTS = {
-  versionCode: 18,
-  versionName: '3.0-native',
+  versionCode: 20,
+  versionName: '3.2-native',
   apkUrl: 'https://drive.google.com/uc?id=1u3mReZVsBOIF5t1Aqoe6GL2mUxWv9OxG&export=download',
-  notesMy: 'Realistic Touch Gameplay — ကိရိယာဆွဲ၍ ဖုန်းပေါ်တင်ပြင်ပါ၊ ' +
-    'Profile Panel X ခလုတ်၊ Free Repair ကစားမည်ခလုတ်',
+  notesMy: 'ပြစ်ဒဏ်စနစ် အမှန်တကယ် အလုပ်လုပ်ပြီ (အမှား ၃ ကြိမ် = ' +
+    'ပွဲထဲမှထွက် + ၁ နာရီ ပိတ်)၊ Free Repair တွင် ကိုယ်တိုင် ' +
+    'ဖုန်းဖျက်ဆီးပြီးမှ ပြင်ရမည် (မီးခြစ်/တူ/ရေ/အပူ/ကွေးညွှတ်)',
   mandatory: false,
-  minSupportedVersionCode: 17,
+  minSupportedVersionCode: 19,
 };
 // ---- In-app update management (app_updates) ----
 // Admin creates a draft, publishes it, and GET /api/app-version then
