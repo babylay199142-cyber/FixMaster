@@ -130,6 +130,8 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
   border-radius:11px;padding:8px 11px;font-weight:800;font-size:12.5px;backdrop-filter:blur(8px);
 }
 .cam-btns button:hover{border-color:var(--cyan);color:var(--cyan)}
+.stage-title{transition:opacity .5s ease}
+.stage-title.temp-hide{opacity:0;pointer-events:none}
 .drag-hint{
   position:absolute;left:50%;transform:translateX(-50%);bottom:12px;z-index:5;pointer-events:none;
   background:rgba(7,11,20,.66);border:1px solid var(--line);color:var(--muted);
@@ -142,6 +144,7 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
   max-width:92%;text-align:center;line-height:1.5;
 }
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.fadeout{opacity:0;transform:translate(-50%,-10px);transition:opacity .5s ease,transform .5s ease}
 .toast.bad{border-color:var(--red)} .toast.good{border-color:var(--green)}
 
 /* steps tracker */
@@ -1765,6 +1768,29 @@ function sndMultimeter(){ /* probe scratch + continuity beep */
   noiseHit(0.07,"bandpass",4200,0.06,0,2.5);
   beep(2093,0.20,"sine",0.085,0.09); beep(2093,0.10,"sine",0.06,0.34);
 }
+function sndHeatGun(){ /* hot-air fan: filtered noise swell + motor whine */
+  noiseHit(1.15,"bandpass",900,0.085,0,0.55,2100);
+  noiseHit(1.15,"lowpass",2400,0.05,0,0.5,3600);
+  beep(310,1.05,"sawtooth",0.016,0,520); buzz([18,60,18]);
+}
+function sndSuction(){ /* suction cup seal + release pop */
+  noiseHit(0.16,"lowpass",700,0.12,0,0.8,240);
+  beep(240,0.14,"sine",0.10,0.02,90);
+  noiseHit(0.05,"bandpass",1500,0.16,0.30,2.4); beep(620,0.07,"triangle",0.07,0.30,980);
+  buzz(VIB.connector);
+}
+function sndPry(){ /* plastic/metal pry creak as clips release */
+  beep(180,0.34,"sawtooth",0.028,0,340);
+  noiseHit(0.30,"bandpass",1150,0.055,0.03,5,2100);
+  noiseHit(0.04,"bandpass",2600,0.14,0.36,3); beep(1180,0.05,"square",0.04,0.36);
+  buzz([24,40,34]);
+}
+function sndPowerOn(){ /* boot chime */
+  [659,880,1175,1568].forEach(function(f,i){ beep(f,0.34,"sine",0.085,i*0.11); beep(f*2,0.2,"sine",0.025,i*0.11); });
+  buzz(VIB.success);
+}
+function sndBrush(){ for(var i=0;i<6;i++) noiseHit(0.09,"highpass",3200,0.045,i*0.11,0.8); }
+function sndTweezer(){ noiseHit(0.025,"bandpass",4200,0.10,0,3.5); beep(3100,0.035,"square",0.03); buzz(VIB.click); }
 function sndClank(){ noiseHit(0.09,"bandpass",900,0.16,0,4,420); beep(340,0.12,"triangle",0.07,0,180); }
 function sndCrack(){ noiseHit(0.06,"highpass",1200,0.26,0,0.8); noiseHit(0.16,"bandpass",650,0.20,0.03,2,240); buzz(VIB.severe); }
 function sndGood(){ beep(660,0.12,"sine",0.11); beep(880,0.17,"sine",0.11,0.09); buzz(VIB.good); }
@@ -2012,7 +2038,7 @@ function showSafety(key){
   var cb = $("safetyClose");
   if(cb) cb.onclick = function(){ d.classList.remove("show"); sndClick(); };
   clearTimeout(safetyTimer);
-  safetyTimer = setTimeout(function(){ d.classList.remove("show"); }, 7000);
+  safetyTimer = setTimeout(function(){ d.classList.remove("show"); }, 2800);
 }
 function fxShake(big){
   if(window.Scene3D && Scene3D.cameraShake) Scene3D.cameraShake(big ? 0.16 : 0.055);
@@ -2028,15 +2054,19 @@ function fxGlitch(ms){
   clearTimeout(fxGlitchTimer);
   fxGlitchTimer = setTimeout(function(){ if(g) g.classList.remove("show"); }, ms||800);
 }
+var fxBadgeTimer=null;
 function fxBadge(text){
   var b = $("fxBadge"); if(!b) return;
-  if(text){ b.textContent = text; b.classList.add("show"); }
+  clearTimeout(fxBadgeTimer);
+  if(text){ b.textContent = text; b.classList.add("show");
+    fxBadgeTimer=setTimeout(function(){ b.classList.remove("show"); }, 2800);
+  }
   else b.classList.remove("show");
 }
 var IC_HEAT_FAULTS = {heat:1,pmic:1,chargeic:1,audioic:1,wifiic:1,baseband:1,nand:1,cpureball:1,ramchip:1,backlight:1,sandwich:1};
 function fxSolderWork(){
   sndSolder();
-  FX.smoke(0, false, null, 1.15, 13);            /* white flux smoke */
+  FX.smoke(0, false, null, 1.5, 17);             /* white flux smoke plume */
   if(window.Scene3D && Scene3D.setThermal) Scene3D.setThermal(0.55);
   setTimeout(function(){
     if(window.Scene3D && Scene3D.setThermal)
@@ -2083,6 +2113,11 @@ function fxEvent(kind, el, text){
       break;
     case "toolOk":
       if(G.fault && G.fault.tool === "solder"){ fxSolderWork(); showSafety("solder"); }
+      else if(G.fault && G.fault.tool === "heat"){ sndHeatGun(); FX.smoke(0,false,null,0.9,6); }
+      else if(G.fault && G.fault.tool === "screw") sndScrew();
+      else if(G.fault && G.fault.tool === "multi") sndMultimeter();
+      else if(G.fault && G.fault.tool === "tweezer") sndTweezer();
+      else if(G.fault && G.fault.tool === "brush") sndBrush();
       else if(G.fault && G.fault.id === "battery") sndBatteryWarn();
       break;
     case "screwWrong": sndClank(); break;
@@ -2118,7 +2153,7 @@ function fxEvent(kind, el, text){
       }
       break;
     case "qcWrong": fxGlitch(650); break;
-    case "success": FX.sparks(90, 0.55); break; /* golden sparkle (low power, gravity arc) */
+    case "success": FX.sparks(90, 0.55); sndPowerOn(); break; /* golden sparkle (low power, gravity arc) */
     case "mpWin": FX.sparks(90, 0.55); sndWin(); break;
     case "mpLose": sndFail(); fxGlitch(700); break;
     case "mpDraw": sndGood(); break;
@@ -2174,9 +2209,12 @@ function refreshHUD(){
 }
 var toastTimer=null;
 function toast(msg, kind){
+  /* NayZin rule: gameplay text is temporary only — fade out and be gone
+     within 3 seconds so it never covers the game screen. */
   var t=$("toast"); t.textContent=msg; t.className="toast show "+(kind||"");
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(function(){ t.className="toast"; }, 2100);
+  toastTimer=setTimeout(function(){ t.className="toast fadeout "+(kind||""); }, 2350);
+  setTimeout(function(){ if(t.className.indexOf("show")===-1) t.className="toast"; }, 2950);
 }
 function avatarSVG(c){
   return '<svg viewBox="0 0 100 100" aria-hidden="true">'
@@ -2235,7 +2273,13 @@ function renderSteps(){
   }
   $("stepsBar").innerHTML=html;
 }
-function setStageTitle(t,s){ $("stageTitle").textContent=t; $("stageSub").textContent=s||""; }
+var stageTitleTimer=null;
+function setStageTitle(t,s){
+  $("stageTitle").textContent=t; $("stageSub").textContent=s||"";
+  var bar=document.querySelector(".stage-title");
+  if(bar){ bar.classList.remove("temp-hide"); clearTimeout(stageTitleTimer);
+    stageTitleTimer=setTimeout(function(){ bar.classList.add("temp-hide"); }, 2800); }
+}
 function addScore(n){ G.score=Math.max(0,G.score+n); refreshHUD(); }
 function penalize(msg, severe){
   var pen = jobParams(G.jobIndex).penaltyTime;
@@ -2252,9 +2296,12 @@ function penalize(msg, severe){
   G.compPaid += Math.round(risk * 0.15);
   toast((msg||"မှားယွင်းပါတယ်")+" · ⚠️ ပျက်စီးမှု ပေးလျော်ခ အန္တရာယ် "+money(risk)+" Gold Coin အထိ ရှိနိုင်ပါတယ်","bad");
 }
+var feedbackTimer=null;
 function feedback(html,kind){
   var f=$("fb"); if(!f) return;
   f.className="feedback show "+kind; f.innerHTML=html;
+  clearTimeout(feedbackTimer);
+  feedbackTimer=setTimeout(function(){ f.className="feedback"; f.innerHTML=""; }, 2800);
 }
 function hintButton(){
   var p = jobParams(G.jobIndex);
@@ -2956,12 +3003,52 @@ window.Scene3D = (function(){
   }
 
   var phoneColor=0x2563eb;
+  var curProfile=null;
   function screenTexture(state){
     return makeTex(512,1024,function(x,w,h){
       var col="#"+new THREE.Color(phoneColor).getHexString();
       var g=x.createLinearGradient(0,0,w,h);
       g.addColorStop(0,col); g.addColorStop(.55,"#0ea5e9"); g.addColorStop(1,"#7c3aed");
       x.fillStyle=g; x.fillRect(0,0,w,h);
+      /* model wallpaper style (design profile) */
+      var wp=curProfile?curProfile.wallpaper:"gradient-orbs";
+      if(wp==="gaming-chevron"){
+        x.fillStyle="#03130c"; x.fillRect(0,0,w,h);
+        for(var ci=0;ci<5;ci++){
+          x.strokeStyle="rgba(34,255,154,"+(0.95-ci*0.17)+")";
+          x.lineWidth=26-ci*3; x.shadowColor="#22ff9a"; x.shadowBlur=22;
+          x.beginPath();
+          x.moveTo(-40+ci*46,h*0.18); x.lineTo(w*0.62+ci*30,h*0.52);
+          x.lineTo(-40+ci*46,h*0.9); x.stroke();
+        }
+        x.shadowBlur=0;
+      }else if(wp==="aurora"){
+        for(var ai=0;ai<4;ai++){
+          var ag=x.createLinearGradient(0,ai*180,w,ai*180+420);
+          ag.addColorStop(0,"rgba(34,211,238,0)"); ag.addColorStop(0.5,"rgba(167,139,250,.5)");
+          ag.addColorStop(1,"rgba(52,211,153,0)");
+          x.fillStyle=ag; x.beginPath();
+          x.moveTo(0,ai*210+80); x.bezierCurveTo(w*0.35,ai*210-60,w*0.65,ai*210+240,w,ai*210+60);
+          x.lineTo(w,ai*210+300); x.bezierCurveTo(w*0.65,ai*210+460,w*0.35,ai*210+160,0,ai*210+320);
+          x.closePath(); x.fill();
+        }
+      }else if(wp==="geometric"){
+        for(var gi=0;gi<26;gi++){
+          x.fillStyle="rgba(255,255,255,"+(0.05+(gi%5)*0.03)+")";
+          x.beginPath();
+          var gx=(gi*173)%w, gy=(gi*271)%h;
+          x.moveTo(gx,gy); x.lineTo(gx+90,gy+40); x.lineTo(gx+30,gy+110); x.closePath(); x.fill();
+        }
+      }else if(wp==="waves"){
+        for(var wi=0;wi<7;wi++){
+          x.strokeStyle="rgba(255,255,255,"+(0.34-wi*0.04)+")"; x.lineWidth=13;
+          x.beginPath();
+          for(var wx=0;wx<=w;wx+=16) x.lineTo(wx,h*0.24+wi*95+Math.sin(wx/70+wi)*36);
+          x.stroke();
+        }
+      }else if(wp==="minimal"){
+        x.fillStyle="rgba(0,0,0,.32)"; x.fillRect(0,0,w,h);
+      }
       x.fillStyle="rgba(255,255,255,.14)";
       x.beginPath();x.arc(430,180,190,0,7);x.fill();
       x.beginPath();x.arc(60,820,230,0,7);x.fill();
@@ -3352,42 +3439,295 @@ window.Scene3D = (function(){
     var g=cyl(r*0.58,r*0.58,0.03,new THREE.MeshStandardMaterial({color:0x1e40af,roughness:0.05,metalness:0.4,emissive:0x1d4ed8,emissiveIntensity:0.5}),x,y,-0.05,parent||brandCam);
     g.rotation.x=Math.PI/2;
   }
+  /* ============================================================
+     Model design system — every phone model gets a design profile
+     derived from brand + series + era + type, so models no longer
+     look identical: camera module layout, back finish/texture,
+     front cutout, wallpaper, body proportions and signature colour
+     all vary. Procedural canvas textures only (cached, 512px wide),
+     no external images, no copied logos (brand name text only).
+     ============================================================ */
+  function hashStr(str){ var h=0; for(var i=0;i<str.length;i++) h=((h<<5)-h+str.charCodeAt(i))|0; return Math.abs(h); }
+  var SIG_COLORS={
+    iphone:[0x3b4048,0xe8e4dc,0x2e4a62,0x5b5bd6,0x9db8a4,0xd8c7a7],
+    samsung:[0x2b2f36,0x8fa3bf,0xd9d9d6,0x5b6abf,0x7a8b6f,0xc7a17a],
+    xiaomi:[0x1f2733,0x3e5c50,0xb8c4ce,0x74553a,0x274156],
+    redmi:[0x232a35,0x39536b,0x6b7f59,0x8c6a4a,0x4a4e69],
+    oppo:[0x2e3a45,0xa8c3b8,0xd6cfc4,0x51606e,0x7d8ca3],
+    vivo:[0x27313d,0x9db4c8,0xcbb9a0,0x4c5f73,0x6f7f6a],
+    huawei:[0x2a2e35,0x7d8a99,0xb5a58c,0x3f4a3a,0x5c4a5e],
+    oneplus:[0x1e242c,0x5f7161,0xb9c0c7,0x3a4a5a],
+    infinix:[0x14181f,0x24382e,0x2c3e50,0x4a3b2a],
+    tecno:[0x222933,0x4a5d73,0x8a9a7b,0xb0a08a],
+    pixel:[0x2f3336,0xa8c7b8,0xe3ddd3,0x7a8ba0],
+    generic:[0x2b3442,0x51606e,0x8fa3bf,0x6b7f59]
+  };
+  function designProfile(model){
+    var m=String(model||"Phone"), low=m.toLowerCase();
+    var brand="generic";
+    ["iphone","samsung","xiaomi","redmi","oppo","vivo","huawei","oneplus","infinix","tecno","pixel"]
+      .forEach(function(b){ if(low.indexOf(b)!==-1) brand=b; });
+    if(/galaxy/.test(low)) brand="samsung";
+    var numM=low.match(/(\d{1,2})/), num=numM?parseInt(numM[1],10):0;
+    var old=/iphone [45]\b|galaxy s2\b|galaxy young|ascend|mi 1\b|find 5|vivo x1|redmi 1s|galaxy s4|mi 3|p6\b/.test(low);
+    var gaming=/\bgt\b|gt \d|k\d+ gaming|iqoo|rog|redmagic|pova/.test(low);
+    var fold=/fold|mix flip|zero flip|phantom v fold|find n|open/.test(low)&&!/flip/.test(low);
+    var flip=/flip/.test(low);
+    var ultra=/ultra|pro max|note 18 pro max/.test(low);
+    var pro=/pro|ultra|max|plus/.test(low);
+    var air=/\bair\b|slim/.test(low);
+    var lite=/lite|fe\b|young|smart|hot|spark|go\b/.test(low);
+    var era=old?0:(/iphone (6|7|8)\b|galaxy s7|galaxy j|mi 5|note 4|f1s|v5\b|3t|nova 2|spark$/.test(low)?1:
+      (/iphone 1[12]\b|galaxy a50|galaxy s20|p30|mi 9|note 8|a9 2020|y19|7t|hot 8|camon 12/.test(low)?2:
+      (/iphone 1[34]|galaxy s22|nova 9|note 11|reno 7|v23|10 pro|note 12|camon 19|flip 4/.test(low)?3:4)));
+    /* camera layout */
+    var cam;
+    if(old) cam="old-single";
+    else if(flip) cam="flip-cover";
+    else if(fold) cam="fold-cover";
+    else if(gaming) cam="gaming-pill";
+    else if(brand==="iphone") cam=(era<=2||/iphone 1[12]\b/.test(low))?"iphone-dual-vert":(pro?"iphone-triangle":"iphone-dual-diag");
+    else if(brand==="samsung") cam=ultra?"samsung-quad":(pro?"samsung-triple-ring":"samsung-vertical");
+    else if(brand==="pixel") cam="pixel-bar";
+    else if(/find x|pura|mate|x\d{3}|x90|x100|x200|14 ultra|15 ultra|13 pro/.test(low)) cam="circular-flagship";
+    else if(brand==="xiaomi"||brand==="redmi") cam=pro?"rect-deco-pro":"rect-deco";
+    else if(brand==="huawei") cam=/nova/.test(low)?"pill-dual":"circular-flagship";
+    else if(brand==="oneplus") cam=era>=3?"circular-offset":"rect-deco";
+    else if(brand==="infinix"||brand==="tecno") cam=lite?"pill-dual":"pill-triple";
+    else cam="pill-triple"; /* oppo / vivo */
+    var lenses={"old-single":1,"flip-cover":2,"fold-cover":3,"gaming-pill":2,
+      "iphone-dual-vert":2,"iphone-dual-diag":2,"iphone-triangle":3,
+      "samsung-vertical":3,"samsung-triple-ring":3,"samsung-quad":4,
+      "pixel-bar":2,"circular-flagship":3,"circular-offset":3,
+      "rect-deco":3,"rect-deco-pro":3,"pill-dual":2,"pill-triple":3}[cam]||3;
+    /* back finish */
+    var finish;
+    if(gaming) finish="carbon-led";
+    else if(old) finish="matte-plastic";
+    else if(brand==="iphone") finish=pro?"frosted-glass":"gloss-glass";
+    else if(/leather|mate|pura/.test(low)) finish="leather";
+    else if(lite) finish="matte";
+    else if(brand==="oppo"||brand==="vivo"||brand==="infinix"||brand==="tecno")
+      finish=["gradient","two-tone","gloss-glass"][hashStr(m)%3];
+    else finish=["frosted-glass","gradient","matte"][hashStr(m)%3];
+    /* front cutout */
+    var front;
+    if(old) front="bezel-home";
+    else if(brand==="iphone") front=era>=4?"dynamic-island":(era===3?"notch-small":"notch");
+    else if(era<=2) front="teardrop";
+    else if(brand==="samsung"||brand==="xiaomi"||brand==="redmi") front="punch-center";
+    else front="punch-left";
+    var curved=(pro&&era>=3&&brand!=="iphone")||/find x|pura|mate|x\d{3}/.test(low);
+    var wallpaper=gaming?"gaming-chevron":(old?"minimal":(brand==="iphone"?"aurora":
+      (era<=1?"minimal":(["gradient-orbs","geometric","aurora","waves"][hashStr(m)%4]))));
+    var palette=SIG_COLORS[brand]||SIG_COLORS.generic;
+    var color=gaming?0x14181f:palette[hashStr(m)%palette.length];
+    var brandText={iphone:"iPhone",samsung:"SAMSUNG",xiaomi:"Xiaomi",redmi:"Redmi",
+      oppo:"OPPO",vivo:"vivo",huawei:"HUAWEI",oneplus:"OnePlus",infinix:"Infinix",
+      tecno:"TECNO",pixel:"Pixel",generic:""}[brand];
+    var variant=cam+"|"+finish+"|"+front+"|"+wallpaper+(fold?"|fold":flip?"|flip":"")+(curved?"|curved":"");
+    return {model:m,brand:brand,era:era,old:old,gaming:gaming,fold:fold,flip:flip,
+      ultra:ultra,pro:pro,air:air,lite:lite,cam:cam,lenses:lenses,finish:finish,
+      front:front,curved:curved,wallpaper:wallpaper,color:color,brandText:brandText,
+      variant:variant,
+      sx:old?1.08:(fold?1.32:(ultra?1.05:1)),
+      sy:old?0.86:(flip?0.78:1),
+      sz:old?1.5:(air?0.55:(fold?1.7:(gaming?1.25:(ultra?1.15:1))))};
+  }
+  /* procedural back-panel texture, cached per variant+colour (512px) */
+  var _backTexCache={};
+  function backTexture(pr){
+    var key=pr.variant+"|"+pr.color+"|"+pr.brandText;
+    if(_backTexCache[key]) return _backTexCache[key];
+    var base="#"+new THREE.Color(pr.color).getHexString();
+    var tex=makeTex(512,1024,function(x,w,h){
+      x.fillStyle=base; x.fillRect(0,0,w,h);
+      if(pr.finish==="carbon-led"){
+        /* carbon-fibre weave */
+        x.fillStyle="#101318"; x.fillRect(0,0,w,h);
+        var s=16;
+        for(var j=0;j<h/s;j++) for(var i=0;i<w/s;i++){
+          var horiz=(i+j)%2===0;
+          var g=horiz?x.createLinearGradient(i*s,0,(i+1)*s,0):x.createLinearGradient(0,j*s,0,(j+1)*s);
+          g.addColorStop(0,"#0b0e12"); g.addColorStop(0.5,"#2b323c"); g.addColorStop(1,"#0b0e12");
+          x.fillStyle=g; x.fillRect(i*s,j*s,s-1,s-1);
+        }
+        /* diagonal accent lines */
+        x.strokeStyle="rgba(148,163,184,.35)"; x.lineWidth=3;
+        x.beginPath(); x.moveTo(0,h*0.42); x.lineTo(w*0.72,h*0.16); x.stroke();
+        x.beginPath(); x.moveTo(w,h*0.55); x.lineTo(w*0.3,h*0.3); x.stroke();
+        /* green LED claw / fin design, lower half (Infinix GT style) */
+        x.save(); x.translate(w/2,h*0.78);
+        x.fillStyle="rgba(8,12,16,.88)";
+        x.beginPath(); x.moveTo(-150,120); x.lineTo(-95,-120); x.lineTo(0,-165);
+        x.lineTo(95,-120); x.lineTo(150,120); x.lineTo(70,150); x.lineTo(-70,150);
+        x.closePath(); x.fill();
+        x.strokeStyle="rgba(52,255,170,.9)"; x.lineWidth=4;
+        x.shadowColor="#22ff9a"; x.shadowBlur=16;
+        [-78,-40,0,40,78].forEach(function(off,i){
+          var len=170-Math.abs(off)*0.9;
+          x.beginPath(); x.moveTo(off,105); x.lineTo(off*0.55,105-len); x.stroke();
+        });
+        x.beginPath(); x.moveTo(-120,118); x.lineTo(0,58); x.lineTo(120,118); x.stroke();
+        x.restore();
+      }else if(pr.finish==="gradient"||pr.finish==="gloss-glass"){
+        var g2=x.createLinearGradient(0,0,w,h);
+        g2.addColorStop(0,base); g2.addColorStop(0.55,"#7dd3fc"); g2.addColorStop(1,"#c084fc");
+        x.globalAlpha=0.55; x.fillStyle=g2; x.fillRect(0,0,w,h); x.globalAlpha=1;
+        x.fillStyle="rgba(255,255,255,.13)";
+        x.beginPath(); x.ellipse(w*0.78,h*0.2,190,320,0.6,0,7); x.fill();
+      }else if(pr.finish==="two-tone"){
+        x.fillStyle="rgba(255,255,255,.16)"; x.fillRect(0,0,w,h*0.34);
+        x.fillStyle="rgba(0,0,0,.18)"; x.fillRect(0,h*0.34,w,6);
+        var g3=x.createLinearGradient(0,h*0.34,0,h);
+        g3.addColorStop(0,"rgba(255,255,255,.10)"); g3.addColorStop(1,"rgba(0,0,0,.22)");
+        x.fillStyle=g3; x.fillRect(0,h*0.34,w,h*0.66);
+      }else if(pr.finish==="leather"){
+        for(var n=0;n<9000;n++){
+          x.fillStyle="rgba("+(Math.random()<0.5?"0,0,0":"255,255,255")+","+(0.04+Math.random()*0.07)+")";
+          x.fillRect(Math.random()*w,Math.random()*h,2.2,2.2);
+        }
+        x.strokeStyle="rgba(255,235,200,.5)"; x.lineWidth=2; x.setLineDash([9,7]);
+        x.strokeRect(22,22,w-44,h-44); x.setLineDash([]);
+      }else if(pr.finish==="frosted-glass"||pr.finish==="matte"||pr.finish==="matte-plastic"){
+        for(var n2=0;n2<2600;n2++){
+          x.fillStyle="rgba(255,255,255,"+(0.02+Math.random()*0.05)+")";
+          x.fillRect(Math.random()*w,Math.random()*h,2,2);
+        }
+        var g4=x.createLinearGradient(0,0,w,0);
+        g4.addColorStop(0,"rgba(255,255,255,.10)"); g4.addColorStop(0.5,"rgba(255,255,255,0)");
+        g4.addColorStop(1,"rgba(0,0,0,.14)"); x.fillStyle=g4; x.fillRect(0,0,w,h);
+      }
+      if(pr.fold){ x.fillStyle="rgba(0,0,0,.35)"; x.fillRect(w/2-4,0,8,h);
+        x.fillStyle="rgba(255,255,255,.18)"; x.fillRect(w/2+4,0,3,h); }
+      if(pr.flip){ x.fillStyle="rgba(0,0,0,.35)"; x.fillRect(0,h/2-5,w,10); }
+      /* brand name as plain text only (no copied logo) */
+      if(pr.brandText){
+        x.fillStyle=pr.gaming?"rgba(110,255,190,.85)":"rgba(255,255,255,.55)";
+        x.font="700 34px sans-serif"; x.textAlign="center";
+        if(pr.brand==="samsung"||pr.brand==="huawei") x.fillText(pr.brandText,w/2,h*0.62);
+        else{ x.save(); x.translate(52,h*0.72); x.rotate(-Math.PI/2);
+          x.fillText(pr.brandText,0,0); x.restore(); }
+      }
+    });
+    /* extrude UVs use shape coords: normalise to 0..1 */
+    tex.repeat.set(1/2.1,1/4.62); tex.offset.set(0.5,0.5);
+    tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
+    _backTexCache[key]=tex;
+    return tex;
+  }
+  function flashAt(x,y,parent){
+    var f=cyl(0.065,0.065,0.04,new THREE.MeshStandardMaterial({color:0xfef9c3,emissive:0xfde68a,emissiveIntensity:0.85}),x,y,0,parent||brandCam);
+    f.rotation.x=Math.PI/2; return f;
+  }
+  function plateAt(w,h,x,y,r,parent,mat){
+    var p=slab(w,h,0.05,r||0.2,mat||std(0x141a24,0.28,0.75));
+    p.position.set(x,y,0.02); (parent||brandCam).add(p); return p;
+  }
   function applyModelStyle(model){
-    var m=String(model||"");
-    var old=/iPhone 4|iPhone 5|Galaxy S2|Galaxy Young|Ascend|Mi 1|Find 5|Vivo X1|Redmi 1S/.test(m);
-    var iphone=m.indexOf("iPhone")===0;
-    /* body proportions by era: old phones shorter/wider, modern tall */
-    phone.scale.set(old?1.08:1, old?0.86:1, old?1.5:1);
-    punch.visible=!iphone&&!old;
-    punch.position.x=/Samsung|Xiaomi|Redmi/.test(m)?0:-0.78;
-    homeBtn.visible=old;
-    notchMesh.visible=iphone&&!old;
-    notchMesh.scale.x=/iPhone 1[4567]/.test(m)?0.62:1.25; /* Dynamic Island vs notch */
-    notchMesh.position.y=2.14;
-    /* charging port: old micro-USB wider, iPhone Lightning narrower, USB-C standard */
-    portMesh.scale.x=old?1.35:(iphone?0.78:1);
-    /* brand camera layout on back cover */
+    var pr=designProfile(model); curProfile=pr;
+    phoneColor=pr.color;
+    phone.scale.set(pr.sx,pr.sy,pr.sz);
+    /* back finish texture + material response */
+    coverMat.map=backTexture(pr);
+    coverMat.color=new THREE.Color(0xffffff);
+    coverMat.roughness=pr.finish==="carbon-led"?0.42:(pr.finish==="leather"?0.72:
+      (pr.finish==="matte"||pr.finish==="matte-plastic"?0.62:0.2));
+    coverMat.metalness=pr.finish==="leather"||pr.finish==="matte-plastic"?0.05:0.35;
+    coverMat.clearcoat=(pr.finish==="gloss-glass"||pr.finish==="gradient"||pr.finish==="two-tone")?1:0.35;
+    coverMat.needsUpdate=true;
+    frameMat.color=new THREE.Color(pr.color);
+    /* front: cutout + bezel + curved edge */
+    punch.visible=(pr.front==="punch-center"||pr.front==="punch-left");
+    punch.position.x=pr.front==="punch-center"?0:-0.78;
+    punch.position.y=2.02;
+    homeBtn.visible=pr.front==="bezel-home";
+    notchMesh.visible=(pr.front==="notch"||pr.front==="notch-small"||pr.front==="dynamic-island"||pr.front==="teardrop");
+    if(pr.front==="dynamic-island"){ notchMesh.scale.set(0.62,0.85,1); notchMesh.position.set(0,2.1,0.13); }
+    else if(pr.front==="notch-small"){ notchMesh.scale.set(0.85,1,1); notchMesh.position.set(0,2.16,0.13); }
+    else if(pr.front==="teardrop"){ notchMesh.scale.set(0.28,0.9,1); notchMesh.position.set(0,2.18,0.13); }
+    else { notchMesh.scale.set(1.25,1,1); notchMesh.position.set(0,2.16,0.13); }
+    var bezel=pr.old?0.86:(pr.era<=1?0.92:1);
+    screenMesh.scale.set(bezel,pr.old?0.82:bezel,1);
+    glass.scale.copy(screenMesh.scale);
+    glass.visible=!pr.old; /* cheap glass layer off on old/low models */
+    portMesh.scale.x=pr.old?1.35:(pr.brand==="iphone"&&pr.era<=3?0.78:1);
+    /* camera module per design profile */
     while(brandCam.children.length) brandCam.remove(brandCam.children[0]);
     deco.visible=false;
-    if(old){
-      lensAt(-0.72,1.9,0.16);
-      var fl=cyl(0.07,0.07,0.04,new THREE.MeshStandardMaterial({color:0xfef9c3,emissive:0xfde68a,emissiveIntensity:0.8}),-0.38,1.9,0,brandCam);
-      fl.rotation.x=Math.PI/2;
-    }else if(iphone){
-      var plate=slab(0.92,0.92,0.05,0.26,std(0x111827,0.3,0.7));
-      plate.position.set(-0.52,1.72,0.02); brandCam.add(plate);
-      lensAt(-0.74,1.94,0.17); lensAt(-0.3,1.94,0.17); lensAt(-0.52,1.52,0.17);
-    }else if(/Samsung/.test(m)){
-      lensAt(-0.78,1.98,0.16); lensAt(-0.78,1.58,0.16); lensAt(-0.78,1.18,0.14);
-    }else if(/Xiaomi|Redmi|Huawei|OnePlus/.test(m)){
-      var ring=cyl(0.52,0.52,0.06,std(0x111827,0.28,0.75),-0.45,1.68,0.01,brandCam);
-      ring.rotation.x=Math.PI/2;
-      lensAt(-0.62,1.86,0.15); lensAt(-0.28,1.86,0.15); lensAt(-0.45,1.5,0.15);
-    }else{ /* Oppo/Vivo/Infinix/Tecno rounded-rect vertical deco */
-      var plate2=slab(0.72,1.15,0.05,0.3,std(0x111827,0.3,0.7));
-      plate2.position.set(-0.62,1.62,0.02); brandCam.add(plate2);
-      lensAt(-0.62,1.94,0.17); lensAt(-0.62,1.55,0.17); lensAt(-0.62,1.22,0.12);
+    var L=lensAt;
+    switch(pr.cam){
+      case "old-single":
+        L(-0.72,1.9,0.16); flashAt(-0.36,1.9); break;
+      case "gaming-pill": /* Infinix GT: vertical dual pill, top-left */
+        plateAt(0.62,1.05,-0.66,1.68,0.3);
+        L(-0.66,1.92,0.185); L(-0.66,1.5,0.185); flashAt(-0.3,1.92);
+        /* emissive LED claw fins on the cover */
+        var ledMat=new THREE.MeshStandardMaterial({color:0x052e1b,emissive:0x22ff9a,emissiveIntensity:1.5,roughness:0.4});
+        [-0.34,-0.17,0,0.17,0.34].forEach(function(off,i){
+          var fin=box(0.045,0.62-Math.abs(off)*0.55,0.03,ledMat,off,-1.28,-0.045,brandCam);
+          fin.rotation.z=-off*0.55;
+        });
+        break;
+      case "iphone-triangle":
+        plateAt(0.95,0.95,-0.5,1.7,0.28);
+        L(-0.73,1.93,0.175); L(-0.27,1.93,0.175); L(-0.5,1.5,0.175); flashAt(-0.24,1.52); break;
+      case "iphone-dual-diag":
+        plateAt(0.82,0.82,-0.56,1.76,0.24);
+        L(-0.74,1.94,0.16); L(-0.4,1.6,0.16); flashAt(-0.34,1.96); break;
+      case "iphone-dual-vert":
+        plateAt(0.52,1.0,-0.7,1.68,0.24);
+        L(-0.7,1.92,0.155); L(-0.7,1.48,0.155); flashAt(-0.7,1.2); break;
+      case "samsung-quad":
+        L(-0.76,2.0,0.17); L(-0.76,1.58,0.17); L(-0.76,1.16,0.15); L(-0.34,1.58,0.12);
+        flashAt(-0.34,2.0); break;
+      case "samsung-triple-ring":
+        L(-0.76,1.98,0.17); L(-0.76,1.56,0.17); L(-0.76,1.14,0.15); flashAt(-0.36,1.98); break;
+      case "samsung-vertical":
+        plateAt(0.56,1.3,-0.68,1.55,0.26);
+        L(-0.68,1.95,0.155); L(-0.68,1.55,0.155); L(-0.68,1.15,0.14); flashAt(-0.3,1.95); break;
+      case "pixel-bar":
+        plateAt(2.02,0.52,0,1.86,0.24);
+        L(-0.55,1.86,0.16); L(-0.12,1.86,0.16); flashAt(0.62,1.86); break;
+      case "circular-flagship": {
+        var ring=cyl(0.58,0.58,0.06,std(0x141a24,0.26,0.8),-0.42,1.62,0.01,brandCam);
+        ring.rotation.x=Math.PI/2;
+        var trim=new THREE.Mesh(new THREE.TorusGeometry(0.58,0.028,8,40),std(0xd8b36a,0.3,0.95));
+        trim.position.set(-0.42,1.62,-0.03); brandCam.add(trim);
+        L(-0.62,1.82,0.15); L(-0.22,1.82,0.15); L(-0.42,1.42,0.16); flashAt(0.42,1.95);
+        break; }
+      case "circular-offset": {
+        var ring2=cyl(0.5,0.5,0.06,std(0x141a24,0.26,0.8),-0.58,1.72,0.01,brandCam);
+        ring2.rotation.x=Math.PI/2;
+        L(-0.74,1.88,0.14); L(-0.42,1.88,0.14); L(-0.58,1.54,0.14); flashAt(-0.05,1.95);
+        break; }
+      case "rect-deco-pro":
+        plateAt(0.88,1.18,-0.55,1.58,0.18);
+        L(-0.72,1.92,0.16); L(-0.36,1.92,0.13); L(-0.72,1.52,0.16); flashAt(-0.36,1.52); break;
+      case "rect-deco":
+        plateAt(0.8,1.1,-0.58,1.6,0.16);
+        L(-0.58,1.9,0.16); L(-0.58,1.52,0.16); L(-0.58,1.18,0.11); flashAt(-0.18,1.9); break;
+      case "pill-triple":
+        plateAt(0.66,1.28,-0.64,1.56,0.32);
+        L(-0.64,1.94,0.17); L(-0.64,1.54,0.17); L(-0.64,1.2,0.12); flashAt(-0.24,1.94); break;
+      case "pill-dual":
+        plateAt(0.62,1.0,-0.66,1.68,0.3);
+        L(-0.66,1.9,0.17); L(-0.66,1.5,0.17); flashAt(-0.28,1.9); break;
+      case "fold-cover":
+        plateAt(0.6,1.25,-0.62,1.58,0.28);
+        L(-0.62,1.94,0.155); L(-0.62,1.56,0.155); L(-0.62,1.2,0.14); flashAt(-0.24,1.94);
+        box(0.07,4.5,0.05,std(0x39424f,0.35,0.9),0.28,0,-0.03,brandCam); /* hinge */
+        break;
+      case "flip-cover":
+        plateAt(1.5,0.95,-0.1,1.72,0.22,std(0x0b1220,0.18,0.6));
+        L(-0.62,1.9,0.15); L(-0.62,1.52,0.15); flashAt(-0.2,1.9);
+        box(2.0,0.08,0.05,std(0x39424f,0.35,0.9),0,0.55,-0.03,brandCam); /* hinge */
+        break;
+      default:
+        plateAt(0.72,1.15,-0.62,1.62,0.3);
+        L(-0.62,1.94,0.17); L(-0.62,1.55,0.17); L(-0.62,1.22,0.12);
     }
+    return pr;
   }
 
   /* confetti */
@@ -3471,10 +3811,10 @@ window.Scene3D = (function(){
   /* ---------- public actions ---------- */
   var api={
     newPhone:function(color,screenState,comp,model){
-      phoneColor=color; faultComp=comp;
-      applyModelStyle(model);
-      frameMat.color=new THREE.Color(color);
-      coverMat.color=new THREE.Color(color);
+      faultComp=comp;
+      var pr=applyModelStyle(model); /* signature colour from design profile */
+      phoneColor=pr?pr.color:color;
+      frameMat.color=new THREE.Color(phoneColor);
       resetPhone(); setScreen(screenState);
       cam.tTheta=0.35; cam.tPhi=0.92; cam.tRadius=8.6;
       var y0=phone.position.y;
@@ -3650,11 +3990,11 @@ window.Scene3D = (function(){
   var benchTools=[], toolHitMeshes=[], heldTool=null, requiredToolId=null, toolDrag=null, hoverTool=null;
   var toolLabel=document.createElement("div");
   toolLabel.id="toolLabel";
-  toolLabel.style.cssText="position:fixed;z-index:60;pointer-events:none;background:rgba(8,15,30,.92);color:#fde68a;border:1px solid rgba(251,191,36,.65);border-radius:10px;padding:6px 12px;font:700 15px sans-serif;transform:translate(-50%,-130%);display:none;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.45)";
+  toolLabel.style.cssText="transition:opacity .42s ease;position:fixed;z-index:60;pointer-events:none;background:rgba(8,15,30,.92);color:#fde68a;border:1px solid rgba(251,191,36,.65);border-radius:10px;padding:6px 12px;font:700 15px sans-serif;transform:translate(-50%,-130%);display:none;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.45)";
   document.body.appendChild(toolLabel);
   var heldChip=document.createElement("div");
   heldChip.id="heldToolChip";
-  heldChip.style.cssText="position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:60;pointer-events:none;background:rgba(8,15,30,.9);color:#e0f2fe;border:1px solid rgba(56,189,248,.7);border-radius:999px;padding:7px 16px;font:700 15px sans-serif;display:none;white-space:nowrap";
+  heldChip.style.cssText="transition:opacity .42s ease;position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:60;pointer-events:none;background:rgba(8,15,30,.9);color:#e0f2fe;border:1px solid rgba(56,189,248,.7);border-radius:999px;padding:7px 16px;font:700 15px sans-serif;display:none;white-space:nowrap";
   document.body.appendChild(heldChip);
   var reqRing=new THREE.Mesh(new THREE.TorusGeometry(0.62,0.035,8,36),
     new THREE.MeshBasicMaterial({color:0xfbbf24,transparent:true,opacity:0.9}));
@@ -3663,16 +4003,27 @@ window.Scene3D = (function(){
     var lang=window.__lang||"my";
     return lang==="my" ? (t.nameMy+" · "+t.nameEn) : (t.nameEn+" · "+t.nameMy);
   }
+  var toolLabelTimer=null, heldChipTimer=null;
   function showToolLabel(t,x,y){
     toolLabel.textContent=toolName(t);
     if(x!==undefined){ toolLabel.style.left=x+"px"; toolLabel.style.top=y+"px"; }
-    toolLabel.style.display="block";
+    toolLabel.style.display="block"; toolLabel.style.opacity="1";
+    clearTimeout(toolLabelTimer);
+    toolLabelTimer=setTimeout(function(){
+      toolLabel.style.opacity="0";
+      setTimeout(function(){ toolLabel.style.display="none"; },420);
+    },2400); /* gone within 3s */
   }
-  function hideToolLabel(){ toolLabel.style.display="none"; }
+  function hideToolLabel(){ clearTimeout(toolLabelTimer); toolLabel.style.display="none"; }
   function updateHeldChip(){
+    clearTimeout(heldChipTimer);
     if(heldTool){
       heldChip.textContent="✋ "+toolName(heldTool);
-      heldChip.style.display="block";
+      heldChip.style.display="block"; heldChip.style.opacity="1";
+      heldChipTimer=setTimeout(function(){
+        heldChip.style.opacity="0";
+        setTimeout(function(){ heldChip.style.display="none"; },420);
+      },2400); /* temporary label only, gone within 3s */
     }else heldChip.style.display="none";
   }
   document.addEventListener("fm-lang",function(){
@@ -3899,7 +4250,20 @@ window.Scene3D = (function(){
           t.group.rotation.z=-0.9+Math.sin(k*Math.PI)*0.22;
         },function(){
           if(window.buzz) buzz(30);
-          if(window.sndClick) sndClick();
+          /* action-matched repair sound + smoke, per tool */
+          try{
+            if(t.id==="solderstation"){ if(window.sndSolder) sndSolder();
+              if(window.FX) FX.smoke(0,false,null,1.4,16); }
+            else if(t.id==="heatgun"||t.id==="separator"){ if(window.sndHeatGun) sndHeatGun();
+              if(window.FX) FX.smoke(0,false,null,0.8,5); }
+            else if(t.id==="suction"){ if(window.sndSuction) sndSuction(); }
+            else if(t.id==="pry"||t.id==="picks"||t.id==="spudger"){ if(window.sndPry) sndPry(); }
+            else if(t.id==="multimeter"||t.id==="dcpsu"){ if(window.sndMultimeter) sndMultimeter(); }
+            else if(t.id==="brush"){ if(window.sndBrush) sndBrush(); }
+            else if(t.gameId==="screw"){ if(window.sndScrew) sndScrew(); }
+            else if(t.gameId==="tweezer"){ if(window.sndTweezer) sndTweezer(); }
+            else if(window.sndClick) sndClick();
+          }catch(e){ if(window.sndClick) sndClick(); }
           if(++taps<3) tap();
           else{
             var ok=!requiredToolId||t.gameId===requiredToolId;
@@ -3923,6 +4287,8 @@ window.Scene3D = (function(){
       reqRing.visible=true;
     }else reqRing.visible=false;
   };
+  api.designProfile=function(model){ return designProfile(model); };
+  api.currentDesign=function(){ return curProfile; };
   api.getHeldTool=function(){ return heldTool?heldTool.id:null; };
   api.benchToolNames=function(){ return benchTools.map(function(t){ return t.nameEn; }); };
   api.pickToolForTest=function(id){
@@ -6964,8 +7330,23 @@ if(__lang!=="my") applyLang(); else renderLangPickers();
     }
   }
   function closeDrawer(){ clearTimeout(drawerTimer); document.body.classList.remove("drawer-open"); }
-  function openPanel(){ document.body.classList.remove("panel-closed"); }
-  function closePanel(){ document.body.classList.add("panel-closed"); }
+  var panelTimer = null;
+  function openPanel(){ document.body.classList.remove("panel-closed"); schedulePanelClose(); }
+  function closePanel(){ clearTimeout(panelTimer); document.body.classList.add("panel-closed"); }
+  /* NayZin rule: outside Setting/Menu, gameplay text/panels are temporary.
+     The action panel auto-collapses within 3s unless the player is actively
+     touching/hovering it; the orange action button reopens it. */
+  function schedulePanelClose(){
+    clearTimeout(panelTimer);
+    if(!document.body.classList.contains("playing")) return;
+    panelTimer = setTimeout(function(){
+      var col = document.querySelector(".panel-col");
+      if(col && (col.matches(":hover") || col.contains(document.activeElement))){
+        schedulePanelClose(); return;
+      }
+      document.body.classList.add("panel-closed");
+    }, 2800);
+  }
   function refreshCanvas(){
     [40, 380].forEach(function(ms){
       setTimeout(function(){ window.dispatchEvent(new Event("resize")); }, ms);
@@ -6983,6 +7364,13 @@ if(__lang!=="my") applyLang(); else renderLangPickers();
     });
     var pt = document.getElementById("panelToggle");
     if(pt) pt.addEventListener("click", openPanel);
+    var panelCol = document.querySelector(".panel-col");
+    if(panelCol){
+      ["pointerdown","pointermove","wheel","touchstart"].forEach(function(ev){
+        panelCol.addEventListener(ev, schedulePanelClose, {passive:true});
+      });
+      panelCol.addEventListener("click", function(){ setTimeout(schedulePanelClose, 60); });
+    }
     var panel = document.getElementById("panel");
     if(panel){
       var closeBtn = document.createElement("button");
