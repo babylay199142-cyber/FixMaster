@@ -23,7 +23,11 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
 
 const TOTAL_LEVELS = 100;
 const MAX_TOTAL_STARS = 300;
+// Login persistence: a session token lives 90 days in the player's
+// localStorage and is renewed (sliding) whenever less than 30 days remain,
+// so an active player stays logged in until they press Logout.
 const SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const SESSION_RENEW_BELOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 // ---------------------------------------------------------------------------
 // Gold Coin economy (server-enforced; the client never sets a balance).
@@ -1732,6 +1736,7 @@ function createSqliteStore() {
       db.prepare('DELETE FROM milestone_claims WHERE player_id=?').run(id);
       db.prepare('DELETE FROM player_inventory WHERE player_id=?').run(id);
       db.prepare('DELETE FROM sessions WHERE player_id=?').run(id);
+      db.prepare('DELETE FROM config WHERE key=?').run('player_save:' + id);
       db.prepare('DELETE FROM players WHERE id=?').run(id);
     },
     async allPlayersForLeaderboard() {
@@ -1751,7 +1756,7 @@ function createSqliteStore() {
     },
     async playerByTokenHash(tokenHash, now) {
       const row = db.prepare(
-        `SELECT p.id, p.name, p.phone, p.pass_hash, p.stars, p.best, p.unlocked, p.score, p.coins, p.rep, p.upgrades, p.cert_issued_at, p.cert_code, p.gold_coins, p.locked_until, p.second_chance_pending, p.last_second_chance_day, p.disabled, p.cert_revoked, p.suspended, p.suspended_reason, p.trade_frozen, p.game_id, p.bio, p.display_name_changed_at, p.profile_photo_mime, p.profile_photo_updated_at, p.avatar_frame, p.profile_theme, p.show_online, p.show_last_seen, p.last_seen_at, p.profile_name_blocked, p.profile_photo_blocked, p.created_at, p.updated_at, s.device_hash AS session_device_hash
+        `SELECT p.id, p.name, p.phone, p.pass_hash, p.stars, p.best, p.unlocked, p.score, p.coins, p.rep, p.upgrades, p.cert_issued_at, p.cert_code, p.gold_coins, p.locked_until, p.second_chance_pending, p.last_second_chance_day, p.disabled, p.cert_revoked, p.suspended, p.suspended_reason, p.trade_frozen, p.game_id, p.bio, p.display_name_changed_at, p.profile_photo_mime, p.profile_photo_updated_at, p.avatar_frame, p.profile_theme, p.show_online, p.show_last_seen, p.last_seen_at, p.profile_name_blocked, p.profile_photo_blocked, p.created_at, p.updated_at, s.device_hash AS session_device_hash, s.expires_at AS session_expires_at
          FROM sessions s JOIN players p ON p.id=s.player_id
          WHERE s.token_hash=? AND s.expires_at>?
            AND COALESCE(p.disabled,0)=0 AND COALESCE(p.suspended,0)=0`
@@ -2947,6 +2952,7 @@ function createPostgresStore() {
       await pool.query('DELETE FROM milestone_claims WHERE player_id=$1', [id]);
       await pool.query('DELETE FROM player_inventory WHERE player_id=$1', [id]);
       await pool.query('DELETE FROM sessions WHERE player_id=$1', [id]);
+      await pool.query('DELETE FROM config WHERE key=$1', ['player_save:' + id]);
       await pool.query('DELETE FROM players WHERE id=$1', [id]);
     },
     async allPlayersForLeaderboard() {
@@ -2968,7 +2974,7 @@ function createPostgresStore() {
     async playerByTokenHash(tokenHash, now) {
       const r = await pool.query(
         `SELECT ${PLAYER_COLS.split(',').map((c) => 'p.' + c.trim()).join(', ')},
-                s.device_hash AS session_device_hash
+                s.device_hash AS session_device_hash, s.expires_at AS session_expires_at
          FROM sessions s JOIN players p ON p.id=s.player_id
          WHERE s.token_hash=$1 AND s.expires_at>$2
            AND COALESCE(p.disabled,0)=0 AND COALESCE(p.suspended,0)=0`,
@@ -3074,8 +3080,19 @@ async function playerFromReq(req) {
       sentDevice !== player.session_device_hash) {
     return null;
   }
-  // Presence (online/last-seen), throttled to one write per minute.
+  // Sliding session renewal: keep at least 30 days of login validity.
   const atMs = nowMs();
+  if (player.session_expires_at &&
+      Number(player.session_expires_at) - atMs < SESSION_RENEW_BELOW_MS) {
+    const newExpiry = atMs + SESSION_TTL_MS;
+    try {
+      await store.sqlRun(
+        'UPDATE sessions SET expires_at=?, last_seen_at=? WHERE token_hash=?',
+        [newExpiry, atMs, tokenHashOf(token)]);
+      player.session_expires_at = newExpiry;
+    } catch { /* renewal is best-effort; the token is still valid */ }
+  }
+  // Presence (online/last-seen), throttled to one write per minute.
   if (!player.last_seen_at || atMs - Number(player.last_seen_at) > 60000) {
     player.last_seen_at = atMs;
     try {
@@ -3961,7 +3978,8 @@ app.post('/api/register', authRateLimit, asyncHandler(async (req, res) => {
   await recordRiskSignals(player.id, body, 'register');
   const acct = accountFields(player, nowMs());
   res.status(201).json({
-    ok: true, token, player: { ...publicPlayer(player), ...acct },
+    ok: true, token, sessionExpiresAt: nowMs() + SESSION_TTL_MS,
+    player: { ...publicPlayer(player), ...acct },
     ...acct, secondChanceGranted: 0, progress: progressOf(player),
   });
 }));
@@ -4020,7 +4038,8 @@ app.post('/api/login', authRateLimit, asyncHandler(async (req, res) => {
   // GET /api/me right after login, which is where the grant happens.
   const acct = accountFields(player, nowMs());
   res.json({
-    ok: true, token, player: { ...publicPlayer(player), ...acct },
+    ok: true, token, sessionExpiresAt: nowMs() + SESSION_TTL_MS,
+    player: { ...publicPlayer(player), ...acct },
     ...acct, secondChanceGranted: 0, progress: progressOf(player),
   });
 }));
@@ -4062,6 +4081,7 @@ app.get('/api/me', asyncHandler(async (req, res) => {
     const acct = accountFields(player, atMs);
     res.json({
       ok: true,
+      sessionExpiresAt: Number(authed.session_expires_at) || null,
       player: { ...publicPlayer(player), ...acct },
       ...acct,
       secondChanceGranted: granted,
@@ -4147,6 +4167,77 @@ async function saveProgress(req, res) {
 }
 app.put('/api/progress', asyncHandler(saveProgress));
 app.post('/api/progress', asyncHandler(saveProgress));
+
+// ---------------------------------------------------------------------------
+// Player save data (auto-save / continue). The client auto-saves its full
+// game state (in-progress job/stage/screws/tool/time, stars, settings,
+// inventory snapshot, profile) to localStorage and syncs it here so the
+// same account can continue on another device. Stored per player in the
+// DB `config` table under key 'player_save:<playerId>'.
+// NOTE: a save is convenience data only — it never sets Gold Coins, stars
+// or any economy value; those stay server-authoritative via /api/progress
+// and /api/level-result. Only the owning authenticated player can read it.
+const PLAYER_SAVE_MAX_BYTES = 48 * 1024;
+function playerSaveKey(playerId) { return 'player_save:' + playerId; }
+function validatePlayerSave(body) {
+  const save = body && typeof body === 'object' ? body.save : null;
+  if (!save || typeof save !== 'object' || Array.isArray(save)) {
+    throw new ValidationError('save object လိုအပ်ပါတယ်။');
+  }
+  const version = Number(save.version);
+  if (!Number.isInteger(version) || version < 1 || version > 100) {
+    throw new ValidationError('save version မမှန်ပါ။');
+  }
+  let json;
+  try { json = JSON.stringify(save); } catch {
+    throw new ValidationError('save data မမှန်ပါ။');
+  }
+  if (!json || Buffer.byteLength(json, 'utf8') > PLAYER_SAVE_MAX_BYTES) {
+    throw new ValidationError('save data အရွယ်အစား ကြီးလွန်းပါတယ်။');
+  }
+  const ip = save.inProgress;
+  if (ip != null) {
+    if (typeof ip !== 'object' || Array.isArray(ip) ||
+        !Number.isInteger(ip.jobIndex) || ip.jobIndex < 0 ||
+        ip.jobIndex >= TOTAL_LEVELS ||
+        !Number.isInteger(ip.stage) || ip.stage < 0 || ip.stage > 5) {
+      throw new ValidationError('inProgress data မမှန်ပါ။');
+    }
+  }
+  // Clamp the client clock so a wrong device clock cannot win conflicts
+  // forever; savedAt is only used for newest-save-wins between devices.
+  const now = nowMs();
+  const savedAt = Number(save.savedAt);
+  save.savedAt = Number.isFinite(savedAt) && savedAt > 0
+    ? Math.min(savedAt, now + 5 * 60 * 1000) : now;
+  return save;
+}
+app.get('/api/player/save', asyncHandler(async (req, res) => {
+  const player = await playerFromReq(req);
+  if (!player) return res.status(401).json({ error: 'အကောင့် ဝင်ရောက်ထားခြင်း မရှိပါ။' });
+  const raw = await store.getConfig(playerSaveKey(player.id));
+  let save = null;
+  if (raw) { try { save = JSON.parse(raw); } catch { save = null; } }
+  res.json({ ok: true, save });
+}));
+app.put('/api/player/save', asyncHandler(async (req, res) => {
+  const authed = await playerFromReq(req);
+  if (!authed) return res.status(401).json({ error: 'အကောင့် ဝင်ရောက်ထားခြင်း မရှိပါ။' });
+  let save;
+  try {
+    save = validatePlayerSave(req.body);
+  } catch (e) {
+    if (e instanceof ValidationError) {
+      return res.status(400).json({ error: e.message });
+    }
+    throw e;
+  }
+  await withPlayerLock(authed.id, async () => {
+    const atMs = nowMs();
+    await store.setConfig(playerSaveKey(authed.id), JSON.stringify(save), atMs);
+    res.json({ ok: true, savedAt: save.savedAt, serverSavedAt: atMs });
+  });
+}));
 
 // ---------------------------------------------------------------------------
 // POST /api/level-result — the server computes every coin change.
