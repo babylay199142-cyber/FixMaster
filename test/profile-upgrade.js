@@ -111,12 +111,12 @@ const PNG_1PX = Buffer.from(
     // ---------- app-version + manifest ----------
     const av = await req('GET', '/api/app-version');
     assert(av.status === 200 && av.data.ok === true &&
-      av.data.versionCode === 18 &&
-      av.data.versionName === '3.0-native' &&
+      av.data.versionCode === 20 &&
+      av.data.versionName === '3.2-native' &&
       av.data.apkUrl.includes('drive.google.com') &&
       av.data.mandatory === false &&
-      av.data.minSupportedVersionCode === 17 &&
-      av.data.notesMy.includes('Touch'),
+      av.data.minSupportedVersionCode === 19 &&
+      av.data.notesMy.includes('ပြစ်ဒဏ်'),
       'GET /api/app-version public defaults');
     const manifest = await req('GET', '/api/social/manifest');
     assert(manifest.data.frames.length === 80 &&
