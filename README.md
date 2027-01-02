@@ -689,7 +689,7 @@ languages) covering at least:
   fake blob shadow, particle cap 80, FX DPR 1.0, no dust/confetti,
   chunked frame-budget renders, 60fps target; Ultra selectable),
   phone requirements (minimum Snapdragon 665 / RAM 6GB, recommended
-  Snapdragon 680 / RAM 8GB, plays smoothly on Oppo A77s), Gold Coin penalty system (damage
+  Snapdragon 680 / RAM 8GB, plays smoothly on Oppo A77s, maximum Snapdragon 8 Gen 1 / RAM 12GB), Gold Coin penalty system (damage
   compensation by phone-value tier; insufficient coins lock play for
   1 hour with Tutorial/Learning Mode only), privacy policy and
   data export/delete in Settings, certificate with the registered

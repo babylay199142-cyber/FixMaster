@@ -6217,6 +6217,7 @@ app.get('/api/content-version', asyncHandler(async (req, res) => {
     phoneRequirements: {
       minimum: { chipset: 'Snapdragon 665', ramGb: 6 },
       recommended: { chipset: 'Snapdragon 680', ramGb: 8 },
+      maximum: { chipset: 'Snapdragon 8 Gen 1', ramGb: 12 },
       smoothOn: 'Oppo A77s (Snapdragon 680 / Adreno 610 / RAM 8GB)',
       smoothProfile: 'a77s',
     },
