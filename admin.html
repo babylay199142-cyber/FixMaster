@@ -4,62 +4,270 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#071228">
 <title>FixMaster (ဖုန်းပြုပြင်ရေးဂိမ်း) — Admin Dashboard</title>
 <style>
-  :root { --bg:#0f172a; --card:#1e293b; --text:#f1f5f9; --muted:#94a3b8;
-          --accent:#f59e0b; --accent2:#38bdf8; --danger:#f87171; --ok:#4ade80; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
-         background:var(--bg); color:var(--text); }
-  header { padding:14px 16px; background:#020617; display:flex;
-           justify-content:space-between; align-items:center; gap:10px;
-           position:sticky; top:0; z-index:5; }
-  header h1 { font-size:18px; margin:0; }
-  main { padding:14px; max-width:1100px; margin:0 auto; }
-  .card { background:var(--card); border-radius:12px; padding:14px;
-          margin-bottom:14px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr));
-          gap:10px; }
-  .stat { background:#0b1220; border-radius:10px; padding:12px; }
-  .stat b { font-size:22px; display:block; color:var(--accent); }
-  .stat span { color:var(--muted); font-size:13px; }
-  button { background:var(--accent); color:#111827; border:0; border-radius:8px;
-           padding:9px 14px; font-weight:700; cursor:pointer; min-height:48px; }
-  button.secondary { background:#334155; color:var(--text); }
-  button.danger { background:var(--danger); color:#111827; }
-  button.small { padding:5px 9px; font-size:13px; min-height:48px; }
-  .bigbtn { width:100%; font-size:16px; padding:14px; margin:6px 0; text-align:left; }
-  .toggle-on { background:var(--danger) !important; color:#111827 !important; }
-  .toggle-off { background:#14532d !important; color:#f1f5f9 !important; }
-  input, select, textarea { width:100%; padding:10px; border-radius:8px;
-    border:1px solid #475569; background:#0b1220; color:var(--text);
-    margin:4px 0 10px; }
-  label { font-size:13px; color:var(--muted); }
-  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .row > * { flex:1; min-width:120px; }
-  .row > button { flex:0 0 auto; }
-  nav.tabs { display:flex; gap:6px; overflow-x:auto; padding:10px 14px 0;
-             max-width:1100px; margin:0 auto; }
-  nav.tabs button { background:#334155; color:var(--text); white-space:nowrap; }
-  nav.tabs button.active { background:var(--accent); color:#111827; }
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th, td { text-align:left; padding:7px 6px; border-bottom:1px solid #334155;
-           vertical-align:top; }
-  .muted { color:var(--muted); font-size:13px; }
-  .msg { padding:10px 12px; border-radius:8px; margin-bottom:12px; display:none; }
-  .msg.ok { background:#14532d; display:block; }
-  .msg.err { background:#7f1d1d; display:block; }
-  .hidden { display:none !important; }
-  .pill { display:inline-block; padding:1px 8px; border-radius:999px;
-          background:#334155; font-size:12px; }
-  .pill.locked { background:#7f1d1d; }
-  .pill.disabled { background:#713f12; }
-  @media (max-width:640px) { th:nth-child(5), td:nth-child(5) { display:none; } }
+  :root{
+    --bg:#040918; --bg2:#071228; --navy:#0a1730; --card:rgba(15,30,58,.72);
+    --card2:rgba(10,23,48,.88); --glass:rgba(148,197,255,.07);
+    --line:rgba(125,211,252,.16); --line2:rgba(245,196,81,.28);
+    --text:#f4f8ff; --muted:#9db4d4; --muted2:#6f87a8;
+    --gold:#f5c451; --gold2:#ffdf8e; --cyan:#22d3ee; --cyan2:#38bdf8;
+    --danger:#fb7185; --ok:#34d399; --warn:#fbbf24;
+    --radius:18px; --shadow:0 18px 44px rgba(0,0,0,.42);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;min-height:100vh;color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI","Pyidaungsu","Noto Sans Myanmar",sans-serif;
+    background:
+      radial-gradient(900px 520px at 88% -8%,rgba(34,211,238,.16),transparent 60%),
+      radial-gradient(820px 520px at -10% 6%,rgba(245,196,81,.13),transparent 58%),
+      radial-gradient(700px 700px at 55% 115%,rgba(37,99,235,.16),transparent 62%),
+      linear-gradient(160deg,var(--bg) 0%,var(--bg2) 52%,#050d20 100%);
+    background-attachment:fixed;}
+  ::selection{background:rgba(245,196,81,.4)}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:rgba(56,189,248,.32);border-radius:99px;border:2px solid #071228}
+  ::-webkit-scrollbar-track{background:transparent}
+
+  /* ---------- Top bar ---------- */
+  header{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:14px;
+    padding:12px 22px;background:rgba(4,10,26,.78);backdrop-filter:blur(16px) saturate(1.4);
+    -webkit-backdrop-filter:blur(16px) saturate(1.4);
+    border-bottom:1px solid var(--line);box-shadow:0 10px 34px rgba(0,0,0,.35)}
+  .brand{display:flex;align-items:center;gap:13px;min-width:0;flex:1}
+  .brand-mark{flex:0 0 auto;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;
+    font-weight:900;font-size:17px;letter-spacing:.5px;color:#231a02;
+    background:linear-gradient(140deg,var(--gold2),var(--gold) 55%,#d99a1f);
+    box-shadow:0 8px 22px rgba(245,196,81,.35),inset 0 1px 0 rgba(255,255,255,.65)}
+  .brand h1{font-size:19px;margin:0;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand h1 .gold{color:var(--gold)}
+  .brand-sub{font-size:12.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .admin-badge{flex:0 0 auto;padding:6px 13px;border-radius:999px;font-size:12.5px;font-weight:700;
+    color:var(--cyan);background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.35)}
+
+  main{padding:22px;max-width:1460px;margin:0 auto}
+
+  /* ---------- Layout: sidebar + content ---------- */
+  #app{display:grid;grid-template-columns:252px minmax(0,1fr);gap:20px;align-items:start}
+  #app.hidden{display:none !important}
+  #tabs{grid-column:1;grid-row:1;position:sticky;top:92px;display:flex;flex-direction:column;gap:3px;
+    padding:14px 12px;border-radius:var(--radius);background:var(--card);
+    border:1px solid var(--line);box-shadow:var(--shadow);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    max-height:calc(100vh - 112px);overflow-y:auto}
+  .tab{grid-column:2;grid-row:1;min-width:0}
+  .nav-group{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--muted2);padding:14px 10px 5px}
+  .nav-group:first-child{padding-top:2px}
+  nav.tabs button{position:relative;display:flex;align-items:center;gap:11px;width:100%;
+    padding:11px 12px;min-height:46px;border-radius:12px;text-align:left;
+    background:transparent;color:var(--muted);font-size:14.5px;font-weight:600;
+    border:1px solid transparent;box-shadow:none;transition:all .18s ease}
+  nav.tabs button svg{flex:0 0 auto;width:20px;height:20px;stroke:currentColor;fill:none;
+    stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.9}
+  nav.tabs button:hover{background:rgba(56,189,248,.1);color:var(--text);transform:translateX(2px)}
+  nav.tabs button.active{color:#fff;background:linear-gradient(120deg,rgba(245,196,81,.22),rgba(34,211,238,.16));
+    border-color:var(--line2);box-shadow:inset 3px 0 0 var(--gold),0 8px 20px rgba(0,0,0,.28)}
+  nav.tabs button.active svg{color:var(--gold);opacity:1}
+  nav.tabs button .nav-new{margin-left:auto;font-size:10.5px;font-weight:800;color:#231a02;
+    background:linear-gradient(120deg,var(--gold2),var(--gold));padding:2px 8px;border-radius:999px}
+
+  /* ---------- Cards & headings ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:22px;margin-bottom:18px;box-shadow:var(--shadow);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+  .card .card{background:rgba(6,15,34,.66);box-shadow:none;margin:14px 0}
+  h2{font-size:21px;margin:0 0 16px;display:flex;align-items:center;gap:11px;line-height:1.35}
+  h2::before{content:"";flex:0 0 auto;width:5px;height:24px;border-radius:99px;
+    background:linear-gradient(180deg,var(--gold),var(--cyan));box-shadow:0 0 14px rgba(245,196,81,.55)}
+  h3{font-size:16.5px;margin:24px 0 10px;color:var(--gold2)}
+  h4{margin:18px 0 8px;color:var(--cyan)}
+  .muted{color:var(--muted);font-size:13.5px;line-height:1.65}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:13px}
+  .stat{position:relative;overflow:hidden;border-radius:15px;padding:16px 15px 13px;
+    background:linear-gradient(155deg,rgba(56,189,248,.13),rgba(10,23,48,.9) 58%);
+    border:1px solid var(--line)}
+  .stat::before{content:"";position:absolute;inset:0 0 auto;height:3px;
+    background:linear-gradient(90deg,var(--gold),var(--cyan))}
+  .stat b{font-size:24px;display:block;color:var(--gold2);line-height:1.25;word-break:break-word}
+  .stat span{color:var(--muted);font-size:13px}
+
+  /* ---------- Login ---------- */
+  #loginCard{max-width:460px;margin:9vh auto 0;padding:34px 32px;text-align:left;
+    border-color:var(--line2);position:relative;overflow:hidden}
+  #loginCard::before{content:"";position:absolute;inset:0 0 auto;height:4px;
+    background:linear-gradient(90deg,var(--gold),var(--cyan),var(--gold))}
+  #loginCard .brand-mark{width:60px;height:60px;font-size:22px;border-radius:18px;margin-bottom:16px}
+  #loginCard h2{font-size:23px}
+  #loginBtn{width:100%;margin-top:8px;font-size:16px}
+
+  /* ---------- Controls ---------- */
+  button{background:linear-gradient(135deg,var(--gold2),var(--gold) 58%,#e0a52c);color:#231a02;
+    border:0;border-radius:12px;padding:10px 17px;font-weight:800;font-size:14.5px;cursor:pointer;
+    min-height:46px;font-family:inherit;box-shadow:0 8px 20px rgba(245,196,81,.22);
+    transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+  button:hover{filter:brightness(1.07);transform:translateY(-1px)}
+  button:active{transform:translateY(0)}
+  button.secondary{background:rgba(56,189,248,.12);color:#cdeffd;border:1px solid rgba(56,189,248,.35);box-shadow:none}
+  button.secondary:hover{background:rgba(56,189,248,.2)}
+  button.danger{background:linear-gradient(135deg,#fda4af,var(--danger));color:#2b060d;
+    box-shadow:0 8px 20px rgba(251,113,133,.2)}
+  button.small{padding:7px 12px;font-size:13px;min-height:40px;border-radius:10px}
+  .bigbtn{width:100%;font-size:15.5px;padding:14px 17px;margin:6px 0;text-align:left;border-radius:14px}
+  .toggle-on{background:linear-gradient(135deg,#fda4af,var(--danger)) !important;color:#2b060d !important}
+  .toggle-off{background:linear-gradient(135deg,#6ee7b7,#10b981) !important;color:#03251a !important}
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+    outline:2px solid var(--cyan);outline-offset:2px}
+  input,select,textarea{width:100%;padding:11px 13px;border-radius:12px;font-family:inherit;font-size:14.5px;
+    border:1px solid rgba(125,211,252,.24);background:rgba(4,11,28,.72);color:var(--text);
+    margin:5px 0 12px;transition:border-color .15s ease,box-shadow .15s ease}
+  input:focus,select:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(34,211,238,.16);outline:none}
+  input::placeholder,textarea::placeholder{color:var(--muted2)}
+  select option{background:#0a1730;color:var(--text)}
+  input[type="checkbox"]{width:20px;height:20px;accent-color:var(--gold);vertical-align:middle;margin:0 6px 0 0}
+  input[type="color"]{height:48px;padding:5px;cursor:pointer}
+  input[type="range"]{accent-color:var(--gold);padding:0;border:0;background:transparent}
+  label{font-size:13px;font-weight:600;color:var(--muted);display:block}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row>*{flex:1;min-width:130px}
+  .row>button{flex:0 0 auto}
+  .row label{display:flex;align-items:center;gap:2px}
+  .switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:12px 14px;border:1px solid var(--line);border-radius:13px;background:rgba(4,11,28,.5);margin:5px 0 12px}
+  .switch-row label{font-size:14px;color:var(--text)}
+  input.switch{appearance:none;-webkit-appearance:none;flex:0 0 auto;width:54px;height:30px;margin:0;
+    border-radius:999px;background:rgba(148,197,255,.22);border:1px solid var(--line);
+    position:relative;cursor:pointer;transition:background .2s ease;padding:0}
+  input.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
+    background:#dbeafe;transition:transform .2s ease}
+  input.switch:checked{background:linear-gradient(120deg,var(--gold),#e0a52c)}
+  input.switch:checked::after{transform:translateX(24px);background:#fff7e0}
+
+  /* ---------- Tables & pills ---------- */
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{color:var(--cyan);font-size:12.5px;letter-spacing:.05em;text-transform:uppercase;
+    border-bottom:1px solid rgba(56,189,248,.3)}
+  th,td{text-align:left;padding:10px 8px;border-bottom:1px solid rgba(125,211,252,.1);vertical-align:top}
+  tbody tr{transition:background .15s ease}
+  tbody tr:hover{background:rgba(56,189,248,.06)}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;
+    background:rgba(56,189,248,.15);color:#a5e8ff;border:1px solid rgba(56,189,248,.3)}
+  .pill.locked{background:rgba(251,113,133,.16);color:#fda4af;border-color:rgba(251,113,133,.4)}
+  .pill.disabled{background:rgba(251,191,36,.15);color:#fcd34d;border-color:rgba(251,191,36,.4)}
+  .pill.ok{background:rgba(52,211,153,.15);color:#6ee7b7;border-color:rgba(52,211,153,.4)}
+  .pill.gold{background:rgba(245,196,81,.16);color:var(--gold2);border-color:var(--line2)}
+  .hidden{display:none !important}
+  img{max-width:100%}
+
+  /* ---------- Toast ---------- */
+  .msg{position:fixed;right:20px;bottom:20px;z-index:60;max-width:min(420px,calc(100vw - 40px));
+    padding:14px 18px;border-radius:14px;display:none;font-weight:700;line-height:1.55;
+    box-shadow:0 18px 44px rgba(0,0,0,.5);backdrop-filter:blur(12px)}
+  .msg.ok{display:block;background:rgba(6,60,44,.92);border:1px solid rgba(52,211,153,.55);color:#d1fae5}
+  .msg.err{display:block;background:rgba(80,14,28,.94);border:1px solid rgba(251,113,133,.6);color:#ffe4e6}
+
+  /* ---------- New: App Update + Content ---------- */
+  .subtabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+  .subtabs button{background:rgba(56,189,248,.1);color:var(--muted);border:1px solid var(--line);
+    box-shadow:none;min-height:44px}
+  .subtabs button.active{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#231a02;border-color:transparent}
+  .panel{background:rgba(6,15,34,.66);border:1px solid var(--line);border-radius:15px;padding:18px;margin-bottom:16px}
+  .panel h3{margin-top:0}
+  .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0 14px}
+  .form-grid .wide{grid-column:1/-1}
+  .color-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .color-grid input[type="color"]{margin-bottom:4px}
+  .color-hex{font-size:12px;color:var(--muted2);text-align:center;font-family:ui-monospace,monospace}
+  .item-card{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:15px 16px;margin-bottom:11px;
+    border-radius:15px;background:rgba(6,15,34,.66);border:1px solid var(--line)}
+  .item-card:hover{border-color:rgba(56,189,248,.4)}
+  .item-main{flex:1;min-width:220px}
+  .item-main b{font-size:15.5px}
+  .item-actions{display:flex;gap:7px;flex-wrap:wrap}
+  .swatches{display:flex;gap:5px;margin-top:7px}
+  .swatches i{width:22px;height:22px;border-radius:7px;border:1px solid rgba(255,255,255,.3);display:block}
+  .empty-note{padding:26px 18px;text-align:center;color:var(--muted);border:1.5px dashed rgba(125,211,252,.28);
+    border-radius:15px;line-height:1.7}
+  .content-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(270px,.85fr);gap:18px;align-items:start}
+  .preview-pane{position:sticky;top:92px;text-align:center}
+  .preview-stage{min-height:300px;border-radius:16px;display:grid;place-items:center;padding:26px 16px;
+    background:
+      radial-gradient(240px 180px at 50% 30%,rgba(34,211,238,.18),transparent 65%),
+      linear-gradient(165deg,#0b1c3d,#050d20);
+    border:1px solid var(--line);overflow:hidden}
+  .preview-name{margin-top:16px;font-weight:800;font-size:17px;color:var(--gold2)}
+  .preview-meta{color:var(--muted);font-size:13px;margin-top:4px;line-height:1.65}
+  .pv-frame-wrap{position:relative;width:168px;height:168px}
+  .pv-frame-ring{position:absolute;inset:0;border-radius:50%}
+  .pv-avatar{position:absolute;inset:13px;border-radius:50%;display:grid;place-items:center;
+    background:radial-gradient(circle at 35% 30%,#2b4a7d,#0a1730 72%);border:2px solid rgba(255,255,255,.18)}
+  .pv-avatar svg{width:62%;height:62%}
+  .pv-svg{width:190px;max-width:80%;filter:drop-shadow(0 14px 26px rgba(0,0,0,.5))}
+  .pv-phone{width:168px;height:300px;border-radius:28px;padding:16px 13px;text-align:left;
+    border:3px solid rgba(255,255,255,.22);box-shadow:0 22px 44px rgba(0,0,0,.5)}
+  .pv-phone .pv-bar{height:12px;border-radius:99px;background:rgba(255,255,255,.35);margin-bottom:11px}
+  .pv-phone .pv-bar.short{width:55%}
+  .pv-phone .pv-chip{display:inline-block;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:800;
+    color:#231a02;background:linear-gradient(120deg,var(--gold2),var(--gold))}
+  .pv-banner{width:100%;max-width:340px;border-radius:16px;padding:20px 18px;text-align:left;
+    border:1px solid rgba(255,255,255,.25);box-shadow:0 18px 38px rgba(0,0,0,.45)}
+  .pv-banner b{font-size:17px;display:block;margin-bottom:6px}
+  .pv-banner span{font-size:13.5px;opacity:.88;line-height:1.65}
+  @keyframes pvSpin{to{transform:rotate(360deg)}}
+  @keyframes pvPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.45)}}
+  @keyframes pvFlicker{0%,100%{filter:brightness(1) saturate(1.2)}30%{filter:brightness(1.5) saturate(1.7)}60%{filter:brightness(.9)}}
+  @keyframes pvWave{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+  @keyframes pvShimmer{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+  .fx-spin_glow{animation:pvSpin 7s linear infinite,pvPulse 2.2s ease-in-out infinite}
+  .fx-flame{animation:pvFlicker 1.1s ease-in-out infinite}
+  .fx-lightning{animation:pvPulse .55s steps(2,end) infinite}
+  .fx-stardust,.fx-sparkle{animation:pvPulse 1.6s ease-in-out infinite}
+  .fx-wave{animation:pvWave 2.6s ease-in-out infinite}
+  .fx-gold_flow,.fx-aurora{background-size:200% 200% !important;animation:pvShimmer 3.4s linear infinite}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:1080px){#app{grid-template-columns:216px minmax(0,1fr)}}
+  @media (max-width:860px){
+    main{padding:14px}
+    #app{grid-template-columns:minmax(0,1fr);gap:13px}
+    #tabs{grid-column:1;flex-direction:row;overflow-x:auto;overflow-y:hidden;max-height:none;
+      position:sticky;top:70px;z-index:30;padding:9px}
+    .tab{grid-column:1;grid-row:2}
+    .nav-group{display:none}
+    nav.tabs button{width:auto;white-space:nowrap;padding:9px 13px;min-height:44px}
+    nav.tabs button:hover{transform:none}
+    nav.tabs button.active{box-shadow:inset 0 -3px 0 var(--gold)}
+    .content-layout{grid-template-columns:minmax(0,1fr)}
+    .preview-pane{position:static}
+    .admin-badge{display:none}
+    .brand h1{font-size:16.5px}
+    .card{padding:17px 15px}
+  }
+  @media (max-width:560px){
+    header{padding:10px 14px}
+    .brand-mark{width:40px;height:40px;border-radius:12px;font-size:15px}
+    .brand-sub{display:none}
+    th:nth-child(5),td:nth-child(5){display:none}
+    .color-grid{gap:8px}
+    .msg{right:12px;bottom:12px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}
+  }
 </style>
 </head>
 <body>
 <header>
-  <h1>🛠 FixMaster <span class="muted">ဖုန်းပြုပြင်ရေးဂိမ်း</span> — Admin</h1>
+  <div class="brand">
+    <div class="brand-mark" aria-hidden="true">FM</div>
+    <div>
+      <h1><span class="gold">FixMaster</span> Admin</h1>
+      <div class="brand-sub">ဖုန်းပြုပြင်ရေးဂိမ်း — စီမံခန့်ခွဲမှု Dashboard</div>
+    </div>
+  </div>
+  <span class="admin-badge">ပိုင်ရှင် Admin</span>
   <button id="logoutBtn" class="secondary small hidden">ထွက်မည်</button>
 </header>
 
@@ -67,6 +275,7 @@
   <div id="msg" class="msg"></div>
 
   <section id="loginCard" class="card">
+    <div class="brand-mark" aria-hidden="true">FM</div>
     <h2>Admin ဝင်ရောက်ရန်</h2>
     <p class="muted">ပိုင်ရှင်သာဝင်ရောက်နိုင်ပါသည်။ Player အကောင့်ဖြင့် ဝင်၍မရပါ။</p>
     <label>Admin အမည်</label>
@@ -77,21 +286,28 @@
   </section>
 
   <div id="app" class="hidden">
-    <nav class="tabs" id="tabs">
-      <button data-tab="overview" class="active">အကျဉ်းချုပ်</button>
-      <button data-tab="players">ကစားသမားများ</button>
-      <button data-tab="shop">ဆိုင် (Shop)</button>
-      <button data-tab="economy">Gold Coin စနစ်</button>
-      <button data-tab="announce">ကြေညာချက်</button>
-      <button data-tab="coinsales">Gold Coin ရောင်းချမှု</button>
-      <button data-tab="security">လုံခြုံရေး</button>
-      <button data-tab="trade">Trade စောင့်ကြည့်မှု</button>
-      <button data-tab="social">Profile / Report / Reward</button>
-      <button data-tab="phones">ဖုန်း Model များ</button>
-      <button data-tab="certs">လက်မှတ်များ</button>
-      <button data-tab="multiplayer">⚔️ Multiplayer / Rank</button>
-      <button data-tab="settings">⚙️ ဆက်တင်</button>
-      <button data-tab="audit">မှတ်တမ်း (Audit)</button>
+    <nav class="tabs" id="tabs" aria-label="Admin menu">
+      <div class="nav-group">ပင်မ</div>
+      <button data-tab="overview" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span>အကျဉ်းချုပ်</span></button>
+      <button data-tab="players"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.6 3-5.5 6-5.5s5.2 1.9 6 5.5"/><path d="M16 5.2a3.5 3.5 0 0 1 0 6.1M17.8 14.9c1.7.7 2.8 2.4 3.2 5.1"/></svg><span>ကစားသမားများ</span></button>
+      <div class="nav-group">စီးပွားရေး</div>
+      <button data-tab="shop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/></svg><span>ဆိုင် (Shop)</span></button>
+      <button data-tab="economy"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></svg><span>Gold Coin စနစ်</span></button>
+      <button data-tab="coinsales"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg><span>Gold Coin ရောင်းချမှု</span></button>
+      <button data-tab="trade"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h13M13.5 4.5 17 8l-3.5 3.5M20 16H7M10.5 12.5 7 16l3.5 3.5"/></svg><span>Trade စောင့်ကြည့်မှု</span></button>
+      <div class="nav-group">အကြောင်းအရာ</div>
+      <button data-tab="announce"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v3l13 5V5z"/><path d="M7 14.5V19a1.8 1.8 0 0 0 3.6 0v-3.4"/></svg><span>ကြေညာချက်</span></button>
+      <button data-tab="content"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 8l-9 5-9-5z"/><path d="M3.5 12.5 12 17l8.5-4.5M3.5 16.5 12 21l8.5-4.5"/></svg><span>Content စီမံခန့်ခွဲမှု</span><span class="nav-new">အသစ်</span></button>
+      <button data-tab="appupdate"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 10 12 14.5 16.5 10"/><path d="M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17"/></svg><span>App Update</span><span class="nav-new">အသစ်</span></button>
+      <button data-tab="phones"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.8h3"/></svg><span>ဖုန်း Model များ</span></button>
+      <div class="nav-group">စောင့်ကြည့်မှု</div>
+      <button data-tab="security"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 2.6v5.6c0 4.8-3 7.9-7 9.8-4-1.9-7-5-7-9.8V5.6z"/><path d="M9 11.8l2.2 2.2L15.4 9.6"/></svg><span>လုံခြုံရေး</span></button>
+      <button data-tab="social"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg><span>Profile / Report / Reward</span></button>
+      <button data-tab="certs"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5.5"/><path d="M8.8 13.5 7 21l5-2.6L17 21l-1.8-7.5"/></svg><span>လက်မှတ်များ</span></button>
+      <button data-tab="multiplayer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3.2 4M17 5h3a3 3 0 0 1-3.2 4M12 14v3M8.5 20.5h7M10 17h4l.7 3.5H9.3z"/></svg><span>Multiplayer / Rank</span></button>
+      <div class="nav-group">စနစ်</div>
+      <button data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17.5 7H20M4 12h3M11.5 12H20M4 17h11M19.5 17H20"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="17" cy="17" r="2.2"/></svg><span>ဆက်တင်</span></button>
+      <button data-tab="audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></svg><span>မှတ်တမ်း (Audit)</span></button>
     </nav>
 
     <section id="tab-overview" class="tab card">
@@ -279,7 +495,7 @@
 
 
     <section id="tab-multiplayer" class="tab card hidden">
-      <h2>⚔️ Multiplayer / Rank System</h2>
+      <h2>Multiplayer / Rank System</h2>
       <p class="muted" id="mpAdminSummary">တင်နေပါတယ်…</p>
       <p><button class="secondary" onclick="loadMultiplayer()">ပြန်လည်စစ်ဆေးမည်</button>
          <button class="danger" onclick="mpSeasonReset()">Season Reset (Rank မှတ် တစ်ဝက်လျှော့)</button></p>
@@ -296,24 +512,153 @@
     </section>
 
     <section id="tab-settings" class="tab card hidden">
-      <h2>⚙️ ဆက်တင် (Settings)</h2>
+      <h2>ဆက်တင် (Settings)</h2>
       <h3>Server အခြေအနေ</h3>
       <div class="grid" id="statusGrid"></div>
-      <button class="bigbtn secondary" onclick="loadServerStatus()">🔍 Server အခြေအနေ စစ်ဆေးမည်</button>
+      <button class="bigbtn secondary" onclick="loadServerStatus()">Server အခြေအနေ စစ်ဆေးမည်</button>
       <h3>ဂိမ်း ထိန်းချုပ်မှု</h3>
       <label>Maintenance ပြသမည့် စာသား</label>
       <input id="maintMessage" placeholder="ဂိမ်းကို ခဏတာ ပြင်ဆင်နေပါတယ်">
-      <button id="maintBtn" class="bigbtn" onclick="toggleMaintenance()">🛠 Maintenance Mode</button>
-      <button id="mpToggleBtn" class="bigbtn" onclick="toggleMultiplayer()">⚔️ Multiplayer Mode</button>
-      <button class="bigbtn danger" onclick="mpSeasonReset()">🏆 Rank Season Reset လုပ်မည်</button>
+      <button id="maintBtn" class="bigbtn" onclick="toggleMaintenance()">Maintenance Mode</button>
+      <button id="mpToggleBtn" class="bigbtn" onclick="toggleMultiplayer()">Multiplayer Mode</button>
+      <button class="bigbtn danger" onclick="mpSeasonReset()">Rank Season Reset လုပ်မည်</button>
       <h3>အမြန် ဆက်တင်များ</h3>
-      <button class="bigbtn secondary" onclick="goTab('announce')">📢 ကြေညာချက် တင်ရန် / ဖျက်ရန်</button>
-      <button class="bigbtn secondary" onclick="goTab('coinsales')">🪙 Gold Coin Package ဈေးနှုန်း / ငွေလွှဲအကောင့် ပြင်ရန်</button>
-      <button class="bigbtn secondary" onclick="goTab('shop')">🛒 Shop ပစ္စည်း ဈေးနှုန်း Bulk ပြင်ရန်</button>
-      <button class="bigbtn secondary" onclick="goTab('audit')">📜 Audit Log ကြည့်ရန်</button>
+      <button class="bigbtn secondary" onclick="goTab('announce')">ကြေညာချက် တင်ရန် / ဖျက်ရန်</button>
+      <button class="bigbtn secondary" onclick="goTab('coinsales')">Gold Coin Package ဈေးနှုန်း / ငွေလွှဲအကောင့် ပြင်ရန်</button>
+      <button class="bigbtn secondary" onclick="goTab('shop')">Shop ပစ္စည်း ဈေးနှုန်း Bulk ပြင်ရန်</button>
+      <button class="bigbtn secondary" onclick="goTab('audit')">Audit Log ကြည့်ရန်</button>
       <h3>Data Export</h3>
-      <button class="bigbtn" onclick="exportPlayersCsv()">⬇️ ကစားသမားစာရင်း CSV Download</button>
+      <button class="bigbtn" onclick="exportPlayersCsv()">ကစားသမားစာရင်း CSV Download</button>
       <p class="muted">CSV တွင် ဖုန်းနံပါတ်ကို လုံခြုံရေးအတွက် ဖုံးကွယ်ထားပါသည်။</p>
+    </section>
+
+    <section id="tab-appupdate" class="tab card hidden">
+      <h2>App Update စီမံခန့်ခွဲမှု</h2>
+      <p class="muted">Version အသစ် တင်ခြင်း၊ ထုတ်ဝေခြင်း (Publish)၊ ရပ်ဆိုင်းခြင်း
+        (Unpublish) နှင့် ယခင် Version သို့ ပြန်သွားခြင်း (Rollback) တို့ကို
+        ဤနေရာမှ စီမံပါ။ Force Update ဖွင့်ထားလျှင် ကစားသူများ မဖြစ်မနေ
+        Update လုပ်ရပါမည်။ Rollout % ဖြင့် အဆင့်ဆင့် ထုတ်ဝေနိုင်ပါသည်။</p>
+      <div class="panel">
+        <h3 id="auFormTitle">Version အသစ် ထည့်ရန်</h3>
+        <input type="hidden" id="auId">
+        <div class="form-grid">
+          <div><label>Version Code (ကိန်းဂဏန်း)</label>
+            <input id="auVersionCode" type="number" min="1" placeholder="ဥပမာ 17"></div>
+          <div><label>Version Name</label>
+            <input id="auVersionName" placeholder="ဥပမာ 1.7.0"></div>
+          <div><label>Rollout ရာခိုင်နှုန်း (%)</label>
+            <input id="auRollout" type="number" min="0" max="100" value="100"></div>
+          <div class="wide"><label>APK Download Link (apkUrl)</label>
+            <input id="auApkUrl" type="url" placeholder="https://…/FixMaster.apk"></div>
+          <div class="wide"><label>ပြောင်းလဲမှုများ (Changelog — မြန်မာ)</label>
+            <textarea id="auChangelog" rows="3"
+              placeholder="ဤ Version တွင် အသစ်ပါဝင်သည်များကို ရေးပါ"></textarea></div>
+        </div>
+        <label>Rollout အဆင့် ချိန်ညှိရန်</label>
+        <input id="auRolloutRange" type="range" min="0" max="100" value="100">
+        <div class="switch-row">
+          <label for="auForce">Force Update (မဖြစ်မနေ Update လုပ်ခိုင်းမည်)</label>
+          <input class="switch" type="checkbox" id="auForce">
+        </div>
+        <div class="row">
+          <button onclick="saveAppUpdate()">သိမ်းမည်</button>
+          <button class="secondary" onclick="resetAppUpdateForm()">အသစ် ပြန်စမည်</button>
+        </div>
+      </div>
+      <p><button class="secondary" onclick="loadAppUpdates()">Version စာရင်း ပြန်လည်စစ်ဆေးမည်</button></p>
+      <div id="auList"><div class="empty-note">တင်နေပါတယ်…</div></div>
+    </section>
+
+    <section id="tab-content" class="tab card hidden">
+      <h2>အကြောင်းအရာ စီမံခန့်ခွဲမှု (Content)</h2>
+      <p class="muted">Avatar ဘောင်၊ ဝတ်စုံ၊ ဇာတ်ကောင်၊ Theme နှင့် ကြေညာချက်များကို
+        ဖန်တီး၊ ပြင်ဆင်၊ ထုတ်ဝေ (Publish) နိုင်ပါသည်။ ဖောင်ကို ပြင်လိုက်တိုင်း
+        ညာဘက် Preview တွင် ချက်ချင်း မြင်ရပါမည်။</p>
+      <div class="subtabs" id="contentKindTabs">
+        <button data-kind="frame" class="active">Avatar ဘောင် (Frame)</button>
+        <button data-kind="outfit">ဝတ်စုံ (Outfit)</button>
+        <button data-kind="character">ဇာတ်ကောင် (Character)</button>
+        <button data-kind="theme">Theme</button>
+        <button data-kind="announcement">ကြေညာချက် (Announcement)</button>
+      </div>
+      <div class="content-layout">
+        <div class="panel">
+          <h3 id="ctFormTitle">အသစ် ထည့်ရန်</h3>
+          <input type="hidden" id="ctId">
+          <div class="form-grid">
+            <div class="wide"><label>အမည် (မြန်မာ)</label>
+              <input id="ctNameMy" placeholder="ဥပမာ ရွှေရောင် ဘောင်"></div>
+            <div class="wide" data-kinds="announcement"><label>ကြေညာချက် စာသား</label>
+              <textarea id="ctMessageMy" rows="3" placeholder="ကစားသူများ မြင်ရမည့် စာသား"></textarea></div>
+          </div>
+          <label>အရောင်များ</label>
+          <div class="color-grid">
+            <div><input type="color" id="ctColor1" value="#f5c451">
+              <div class="color-hex" id="ctColor1Hex">#f5c451</div></div>
+            <div><input type="color" id="ctColor2" value="#22d3ee">
+              <div class="color-hex" id="ctColor2Hex">#22d3ee</div></div>
+            <div><input type="color" id="ctColor3" value="#7c3aed">
+              <div class="color-hex" id="ctColor3Hex">#7c3aed</div></div>
+          </div>
+          <div class="form-grid">
+            <div data-kinds="frame outfit character theme"><label>Effect</label>
+              <select id="ctEffect">
+                <option value="none">မရှိ (None)</option>
+                <option value="spin_glow">လည်ပတ် တောက်ပမှု (Spin Glow)</option>
+                <option value="flame">မီးတောက် (Flame)</option>
+                <option value="lightning">လျှပ်စီး (Lightning)</option>
+                <option value="stardust">ကြယ်မှုန် (Stardust)</option>
+                <option value="wave">လှိုင်း (Wave)</option>
+                <option value="gold_flow">ရွှေစီးဆင်းမှု (Gold Flow)</option>
+                <option value="sparkle">တဖျတ်ဖျတ် (Sparkle)</option>
+                <option value="aurora">ဝင်ရိုးစွန်းအလင်း (Aurora)</option>
+              </select></div>
+            <div data-kinds="frame outfit character theme"><label>ဖွင့်လှစ်နည်း (Unlock)</label>
+              <select id="ctUnlockType">
+                <option value="free">အခမဲ့ (Free)</option>
+                <option value="level">အဆင့်ရောက်မှ (Level)</option>
+                <option value="coins">Gold Coin ဝယ်ရန် (Coins)</option>
+                <option value="milestone">Milestone ဆု</option>
+                <option value="premium">Premium</option>
+                <option value="event">Event</option>
+              </select></div>
+            <div data-kinds="frame outfit character theme"><label>လိုအပ်သော အဆင့်</label>
+              <input id="ctUnlockLevel" type="number" min="0" value="0"></div>
+            <div data-kinds="frame outfit character theme"><label>ဈေးနှုန်း (Gold Coin)</label>
+              <input id="ctPrice" type="number" min="0" value="0"></div>
+            <div data-kinds="frame outfit character theme"><label>အဆင့်အတန်း (Tier)</label>
+              <select id="ctTier">
+                <option value="common">သာမန် (Common)</option>
+                <option value="rare">ရှားပါး (Rare)</option>
+                <option value="epic">Epic</option>
+                <option value="legendary">Legendary</option>
+                <option value="mythic">Mythic</option>
+              </select></div>
+            <div data-kinds="outfit character"><label>ကျား / မ</label>
+              <select id="ctGender">
+                <option value="all">အားလုံး</option>
+                <option value="male">ကျား</option>
+                <option value="female">မ</option>
+              </select></div>
+          </div>
+          <div class="switch-row" data-kinds="frame outfit character theme">
+            <label for="ctAnimated">Animation ပါဝင်မည်</label>
+            <input class="switch" type="checkbox" id="ctAnimated">
+          </div>
+          <div class="row">
+            <button onclick="saveContent()">သိမ်းမည်</button>
+            <button class="secondary" onclick="resetContentForm()">အသစ် ပြန်စမည်</button>
+          </div>
+        </div>
+        <div class="panel preview-pane">
+          <h3>Live Preview</h3>
+          <div class="preview-stage" id="ctPreview"></div>
+          <div class="preview-name" id="ctPreviewName"></div>
+          <div class="preview-meta" id="ctPreviewMeta"></div>
+        </div>
+      </div>
+      <p><button class="secondary" onclick="loadContent()">စာရင်း ပြန်လည်စစ်ဆေးမည်</button></p>
+      <div id="ctList"><div class="empty-note">တင်နေပါတယ်…</div></div>
     </section>
 
     <section id="tab-audit" class="tab card hidden">
@@ -1267,12 +1612,12 @@ function renderSettingsButtons() {
   var pb = document.getElementById('mpToggleBtn');
   if (!mb || !pb) return;
   mb.textContent = serverSettings.maintenanceMode
-    ? '🛠 Maintenance Mode: ဖွင့်ထားသည် — ပိတ်ရန် နှိပ်ပါ'
-    : '🛠 Maintenance Mode: ပိတ်ထားသည် — ဖွင့်ရန် နှိပ်ပါ';
+    ? 'Maintenance Mode: ဖွင့်ထားသည် — ပိတ်ရန် နှိပ်ပါ'
+    : 'Maintenance Mode: ပိတ်ထားသည် — ဖွင့်ရန် နှိပ်ပါ';
   mb.className = 'bigbtn ' + (serverSettings.maintenanceMode ? 'toggle-on' : 'toggle-off');
   pb.textContent = serverSettings.multiplayerEnabled
-    ? '⚔️ Multiplayer Mode: ဖွင့်ထားသည် — ပိတ်ရန် နှိပ်ပါ'
-    : '⚔️ Multiplayer Mode: ပိတ်ထားသည် — ဖွင့်ရန် နှိပ်ပါ';
+    ? 'Multiplayer Mode: ဖွင့်ထားသည် — ပိတ်ရန် နှိပ်ပါ'
+    : 'Multiplayer Mode: ပိတ်ထားသည် — ဖွင့်ရန် နှိပ်ပါ';
   pb.className = 'bigbtn ' + (serverSettings.multiplayerEnabled ? 'toggle-off' : 'toggle-on');
   var mm = document.getElementById('maintMessage');
   if (mm && document.activeElement !== mm) mm.value = serverSettings.maintenanceMessage || '';
@@ -1308,7 +1653,7 @@ function loadServerStatus() {
     var up = Math.floor(st.uptimeSec / 3600) + ' နာရီ ' +
       Math.floor((st.uptimeSec % 3600) / 60) + ' မိနစ်';
     var cards = [
-      ['Server', 'အလုပ်လုပ်နေသည် ✅'],
+      ['Server', 'အလုပ်လုပ်နေသည် '],
       ['Storage', st.storage],
       ['ကစားသမား စုစုပေါင်း', st.players],
       ['Online (၅ မိနစ်အတွင်း)', st.onlinePlayers],
@@ -1317,8 +1662,8 @@ function loadServerStatus() {
       ['Anomaly သတိပေးချက်', st.anomaliesUnresolved],
       ['Server လည်ပတ်ချိန်', up],
       ['Memory (MB)', st.memoryRssMb],
-      ['Maintenance', st.settings.maintenanceMode ? 'ဖွင့်ထားသည် 🛠' : 'ပိတ်ထားသည်'],
-      ['Multiplayer', st.settings.multiplayerEnabled ? 'ဖွင့်ထားသည် ⚔️' : 'ပိတ်ထားသည်']
+      ['Maintenance', st.settings.maintenanceMode ? 'ဖွင့်ထားသည် ' : 'ပိတ်ထားသည်'],
+      ['Multiplayer', st.settings.multiplayerEnabled ? 'ဖွင့်ထားသည် ' : 'ပိတ်ထားသည်']
     ];
     document.getElementById('statusGrid').innerHTML = cards.map(function (c) {
       return '<div class="stat"><b>' + esc(c[1]) + '</b><span>' + esc(c[0]) + '</span></div>';
@@ -1348,6 +1693,400 @@ function exportPlayersCsv() {
     showMsg('CSV download ပြီးပါပြီ။', true);
   }).catch(function (e) { showMsg(e.message, false); });
 }
+// --- App Update management + Content management (Phase 2) ---
+var appUpdates = [];
+var contentKind = 'frame';
+var contentItems = [];
+var CONTENT_KIND_LABELS = { frame:'Avatar ဘောင်', outfit:'ဝတ်စုံ',
+  character:'ဇာတ်ကောင်', theme:'Theme', announcement:'ကြေညာချက်' };
+var EFFECT_LABELS = { none:'Effect မရှိ', spin_glow:'Spin Glow', flame:'Flame',
+  lightning:'Lightning', stardust:'Stardust', wave:'Wave',
+  gold_flow:'Gold Flow', sparkle:'Sparkle', aurora:'Aurora' };
+var UNLOCK_LABELS = { free:'အခမဲ့', level:'အဆင့်ရောက်မှ', coins:'Gold Coin ဝယ်ရန်',
+  milestone:'Milestone ဆု', premium:'Premium', event:'Event' };
+var TIER_LABELS = { common:'Common', rare:'Rare', epic:'Epic',
+  legendary:'Legendary', mythic:'Mythic' };
+var GENDER_LABELS = { all:'ကျား/မ အားလုံး', male:'ကျား', female:'မ' };
+
+function asList(d, keys) {
+  if (Array.isArray(d)) return d;
+  for (var i = 0; i < keys.length; i++) {
+    if (d && Array.isArray(d[keys[i]])) return d[keys[i]];
+  }
+  return [];
+}
+function isPublished(item) {
+  return !!(item && (item.published || item.active ||
+    item.status === 'published' || item.status === 'active' ||
+    item.status === 'live'));
+}
+function statusPill(item) {
+  if (item && (item.status === 'rolled_back' || item.rolledBack)) {
+    return '<span class="pill locked">Rollback လုပ်ပြီး</span>';
+  }
+  return isPublished(item)
+    ? '<span class="pill ok">ထုတ်ဝေပြီး (Published)</span>'
+    : '<span class="pill disabled">မထုတ်ဝေရသေး (Draft)</span>';
+}
+function safeHex(c, fallback) {
+  return /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? String(c) : fallback;
+}
+function itemColors(item) {
+  var cols = (item && Array.isArray(item.colors)) ? item.colors : [];
+  return [
+    safeHex(cols[0] || (item && (item.color1 || item.primaryColor)), '#f5c451'),
+    safeHex(cols[1] || (item && (item.color2 || item.secondaryColor)), '#22d3ee'),
+    safeHex(cols[2] || (item && (item.color3 || item.accentColor)), '#7c3aed')
+  ];
+}
+
+/* ---------- App Updates ---------- */
+function loadAppUpdates() {
+  var box = document.getElementById('auList');
+  box.innerHTML = '<div class="empty-note">တင်နေပါတယ်…</div>';
+  api('GET', '/api/admin/app-updates').then(function (d) {
+    appUpdates = asList(d, ['updates', 'appUpdates', 'items', 'data']);
+    if (!appUpdates.length) {
+      box.innerHTML = '<div class="empty-note">Version မရှိသေးပါ။ ' +
+        'အပေါ်ဖောင်မှ Version အသစ် ထည့်ပါ။</div>';
+      return;
+    }
+    box.innerHTML = appUpdates.map(function (u) {
+      var apk = /^https?:\/\//i.test(u.apkUrl || '')
+        ? '<a href="' + esc(u.apkUrl) + '" target="_blank" rel="noopener" ' +
+          'style="color:var(--cyan)">APK Link</a>'
+        : esc(u.apkUrl || '-');
+      return '<div class="item-card"><div class="item-main">' +
+        '<b>Version ' + esc(u.versionName || '-') + '</b> ' +
+        '<span class="pill gold">Code ' + esc(u.versionCode) + '</span> ' +
+        statusPill(u) +
+        (u.forceUpdate ? ' <span class="pill locked">Force Update</span>' : '') +
+        '<div class="muted">Rollout ' + esc(u.rolloutPercent == null ? 100 : u.rolloutPercent) +
+        '% · ' + apk +
+        (u.createdAt ? ' · ' + fmtDate(u.createdAt) : '') + '</div>' +
+        (u.changelogMy ? '<div class="muted">' + esc(u.changelogMy) + '</div>' : '') +
+        '</div><div class="item-actions">' +
+        '<button class="small secondary" onclick="editAppUpdate(' + u.id + ')">ပြင်မည်</button>' +
+        (isPublished(u)
+          ? '<button class="small secondary" onclick="appUpdateAction(' + u.id +
+            ',\'unpublish\')">ရပ်ဆိုင်းမည်</button>'
+          : '<button class="small" onclick="appUpdateAction(' + u.id +
+            ',\'publish\')">ထုတ်ဝေမည်</button>') +
+        '<button class="small danger" onclick="appUpdateAction(' + u.id +
+        ',\'rollback\')">Rollback</button>' +
+        '</div></div>';
+    }).join('');
+  }).catch(function (e) {
+    box.innerHTML = '<div class="empty-note">App Update စာရင်း ရယူ၍ မရပါ။<br>' +
+      esc(e.message) + '</div>';
+  });
+}
+function resetAppUpdateForm() {
+  document.getElementById('auId').value = '';
+  document.getElementById('auVersionCode').value = '';
+  document.getElementById('auVersionName').value = '';
+  document.getElementById('auChangelog').value = '';
+  document.getElementById('auApkUrl').value = '';
+  document.getElementById('auForce').checked = false;
+  document.getElementById('auRollout').value = 100;
+  document.getElementById('auRolloutRange').value = 100;
+  document.getElementById('auFormTitle').textContent = 'Version အသစ် ထည့်ရန်';
+}
+function editAppUpdate(id) {
+  var u = appUpdates.filter(function (x) { return String(x.id) === String(id); })[0];
+  if (!u) return;
+  document.getElementById('auId').value = u.id;
+  document.getElementById('auVersionCode').value = u.versionCode == null ? '' : u.versionCode;
+  document.getElementById('auVersionName').value = u.versionName || '';
+  document.getElementById('auChangelog').value = u.changelogMy || '';
+  document.getElementById('auApkUrl').value = u.apkUrl || '';
+  document.getElementById('auForce').checked = !!u.forceUpdate;
+  var rollout = u.rolloutPercent == null ? 100 : u.rolloutPercent;
+  document.getElementById('auRollout').value = rollout;
+  document.getElementById('auRolloutRange').value = rollout;
+  document.getElementById('auFormTitle').textContent =
+    'Version ' + (u.versionName || '') + ' ပြင်ရန်';
+  document.getElementById('tab-appupdate').scrollIntoView({ behavior:'smooth' });
+}
+function saveAppUpdate() {
+  var body = {
+    versionCode: Number(document.getElementById('auVersionCode').value),
+    versionName: document.getElementById('auVersionName').value.trim(),
+    changelogMy: document.getElementById('auChangelog').value.trim(),
+    apkUrl: document.getElementById('auApkUrl').value.trim(),
+    forceUpdate: document.getElementById('auForce').checked,
+    rolloutPercent: Math.max(0, Math.min(100,
+      Number(document.getElementById('auRollout').value) || 0))
+  };
+  if (!body.versionCode || body.versionCode < 1) {
+    showMsg('Version Code ကို ကိန်းဂဏန်းဖြင့် ထည့်ပါ။', false); return;
+  }
+  if (!body.versionName) { showMsg('Version Name ထည့်ပါ။', false); return; }
+  if (!/^https?:\/\//i.test(body.apkUrl)) {
+    showMsg('APK Link ကို https:// ဖြင့် စသော Link အမှန် ထည့်ပါ။', false); return;
+  }
+  var id = document.getElementById('auId').value;
+  var req = id
+    ? api('PUT', '/api/admin/app-updates/' + encodeURIComponent(id), body)
+    : api('POST', '/api/admin/app-updates', body);
+  req.then(function () {
+    showMsg(id ? 'Version ပြင်ပြီးပါပြီ။' : 'Version အသစ် ထည့်ပြီးပါပြီ။', true);
+    resetAppUpdateForm(); loadAppUpdates();
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function appUpdateAction(id, action) {
+  var prompts = {
+    publish: 'ဤ Version ကို ကစားသူများထံ ထုတ်ဝေမှာ သေချာပါသလား?',
+    unpublish: 'ဤ Version ထုတ်ဝေမှုကို ရပ်ဆိုင်းမှာ သေချာပါသလား?',
+    rollback: 'ယခင် Version သို့ Rollback ပြန်သွားမှာ သေချာပါသလား?'
+  };
+  if (!confirm(prompts[action] || 'သေချာပါသလား?')) return;
+  api('POST', '/api/admin/app-updates/' + encodeURIComponent(id) + '/' + action, {})
+    .then(function () {
+      showMsg('လုပ်ဆောင်ပြီးပါပြီ။', true); loadAppUpdates();
+    }).catch(function (e) { showMsg(e.message, false); });
+}
+
+/* ---------- Content ---------- */
+function contentFormColors() {
+  return [
+    safeHex(document.getElementById('ctColor1').value, '#f5c451'),
+    safeHex(document.getElementById('ctColor2').value, '#22d3ee'),
+    safeHex(document.getElementById('ctColor3').value, '#7c3aed')
+  ];
+}
+function applyContentKindFields() {
+  document.querySelectorAll('#tab-content [data-kinds]').forEach(function (el) {
+    el.classList.toggle('hidden',
+      el.getAttribute('data-kinds').split(' ').indexOf(contentKind) === -1);
+  });
+  document.querySelectorAll('#contentKindTabs button').forEach(function (b) {
+    b.classList.toggle('active', b.dataset.kind === contentKind);
+  });
+}
+function renderContentPreview() {
+  var colors = contentFormColors();
+  [1, 2, 3].forEach(function (n) {
+    document.getElementById('ctColor' + n + 'Hex').textContent = colors[n - 1];
+  });
+  var name = document.getElementById('ctNameMy').value.trim() ||
+    CONTENT_KIND_LABELS[contentKind] + ' အသစ်';
+  var effect = document.getElementById('ctEffect').value;
+  var animated = document.getElementById('ctAnimated').checked;
+  var fx = animated && effect !== 'none' ? ' fx-' + effect : '';
+  var grad = 'linear-gradient(135deg,' + colors[0] + ',' + colors[1] + ',' + colors[2] + ')';
+  var person = '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+    '<circle cx="50" cy="34" r="17" fill="rgba(219,234,254,.92)"/>' +
+    '<path d="M16 92c3-22 17-32 34-32s31 10 34 32z" fill="rgba(147,197,253,.85)"/></svg>';
+  var stage = document.getElementById('ctPreview');
+  if (contentKind === 'frame') {
+    stage.innerHTML = '<div class="pv-frame-wrap"><div class="pv-frame-ring' + fx +
+      '" style="background:conic-gradient(from 20deg,' + colors[0] + ',' + colors[1] +
+      ',' + colors[2] + ',' + colors[0] + ');box-shadow:0 0 34px ' + colors[0] +
+      '66"></div><div class="pv-avatar">' + person + '</div></div>';
+  } else if (contentKind === 'outfit' || contentKind === 'character') {
+    var body = contentKind === 'outfit'
+      ? '<path d="M38 18 14 34l10 20 8-5v42h36V49l8 5 10-20-24-16a12 12 0 0 1-24 0z" fill="url(#pvGrad)"/>'
+      : '<circle cx="50" cy="24" r="15" fill="url(#pvGrad)"/>' +
+        '<path d="M28 96V58c0-12 10-20 22-20s22 8 22 20v38z" fill="url(#pvGrad)"/>' +
+        '<path d="M28 62 12 84M72 62l16 22" stroke="' + colors[1] +
+        '" stroke-width="9" stroke-linecap="round"/>';
+    stage.innerHTML = '<svg class="pv-svg' + fx + '" viewBox="0 0 100 100" aria-hidden="true">' +
+      '<defs><linearGradient id="pvGrad" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="' + colors[0] + '"/>' +
+      '<stop offset=".55" stop-color="' + colors[1] + '"/>' +
+      '<stop offset="1" stop-color="' + colors[2] + '"/></linearGradient></defs>' +
+      body + '</svg>';
+  } else if (contentKind === 'theme') {
+    stage.innerHTML = '<div class="pv-phone' + fx + '" style="background:' + grad + '">' +
+      '<span class="pv-chip">FixMaster</span>' +
+      '<div class="pv-bar" style="margin-top:18px"></div>' +
+      '<div class="pv-bar short"></div><div class="pv-bar"></div>' +
+      '<div class="pv-bar short"></div></div>';
+  } else {
+    var message = document.getElementById('ctMessageMy').value.trim() ||
+      'ကြေညာချက် စာသားကို ဤနေရာတွင် မြင်ရပါမည်။';
+    stage.innerHTML = '<div class="pv-banner" style="background:' + grad + '">' +
+      '<b>' + esc(name) + '</b><span>' + esc(message) + '</span></div>';
+  }
+  document.getElementById('ctPreviewName').textContent = name;
+  var meta = [CONTENT_KIND_LABELS[contentKind]];
+  if (contentKind !== 'announcement') {
+    meta.push(EFFECT_LABELS[effect] || effect);
+    meta.push(UNLOCK_LABELS[document.getElementById('ctUnlockType').value] || '');
+    var lvl = Number(document.getElementById('ctUnlockLevel').value) || 0;
+    if (lvl > 0) meta.push('အဆင့် ' + lvl);
+    var price = Number(document.getElementById('ctPrice').value) || 0;
+    if (price > 0) meta.push(price + ' Gold Coin');
+    meta.push(TIER_LABELS[document.getElementById('ctTier').value] || '');
+    if (contentKind === 'outfit' || contentKind === 'character') {
+      meta.push(GENDER_LABELS[document.getElementById('ctGender').value] || '');
+    }
+    meta.push(animated ? 'Animation ပါ' : 'Animation မပါ');
+  }
+  document.getElementById('ctPreviewMeta').textContent =
+    meta.filter(Boolean).join(' · ');
+}
+function resetContentForm() {
+  document.getElementById('ctId').value = '';
+  document.getElementById('ctNameMy').value = '';
+  document.getElementById('ctMessageMy').value = '';
+  document.getElementById('ctColor1').value = '#f5c451';
+  document.getElementById('ctColor2').value = '#22d3ee';
+  document.getElementById('ctColor3').value = '#7c3aed';
+  document.getElementById('ctEffect').value = 'none';
+  document.getElementById('ctUnlockType').value = 'free';
+  document.getElementById('ctUnlockLevel').value = 0;
+  document.getElementById('ctPrice').value = 0;
+  document.getElementById('ctTier').value = 'common';
+  document.getElementById('ctGender').value = 'all';
+  document.getElementById('ctAnimated').checked = false;
+  document.getElementById('ctFormTitle').textContent =
+    CONTENT_KIND_LABELS[contentKind] + ' အသစ် ထည့်ရန်';
+  renderContentPreview();
+}
+function loadContent() {
+  var box = document.getElementById('ctList');
+  box.innerHTML = '<div class="empty-note">တင်နေပါတယ်…</div>';
+  api('GET', '/api/admin/content?kind=' + encodeURIComponent(contentKind))
+    .then(function (d) {
+      contentItems = asList(d, ['items', 'content', 'data']);
+      if (!contentItems.length) {
+        box.innerHTML = '<div class="empty-note">' +
+          esc(CONTENT_KIND_LABELS[contentKind]) +
+          ' မရှိသေးပါ။ အပေါ်ဖောင်မှ အသစ် ထည့်ပါ။</div>';
+        return;
+      }
+      box.innerHTML = contentItems.map(function (item) {
+        var colors = itemColors(item);
+        var meta = [];
+        if (item.effect) meta.push(EFFECT_LABELS[item.effect] || item.effect);
+        if (item.unlockType) meta.push(UNLOCK_LABELS[item.unlockType] || item.unlockType);
+        if (item.unlockLevel) meta.push('အဆင့် ' + item.unlockLevel);
+        if (item.price) meta.push(item.price + ' Gold Coin');
+        if (item.tier) meta.push(TIER_LABELS[item.tier] || item.tier);
+        if (item.gender) meta.push(GENDER_LABELS[item.gender] || item.gender);
+        if (item.animated) meta.push('Animation ပါ');
+        return '<div class="item-card"><div class="item-main"><b>' +
+          esc(item.nameMy || item.name || '-') + '</b> ' + statusPill(item) +
+          '<div class="muted">' + esc(meta.join(' · ')) + '</div>' +
+          (item.messageMy ? '<div class="muted">' + esc(item.messageMy) + '</div>' : '') +
+          '<div class="swatches">' + colors.map(function (c) {
+            return '<i style="background:' + c + '"></i>';
+          }).join('') + '</div></div>' +
+          '<div class="item-actions">' +
+          '<button class="small secondary" onclick="editContent(' + item.id + ')">ပြင်မည်</button>' +
+          (isPublished(item)
+            ? '<button class="small secondary" onclick="contentAction(' + item.id +
+              ',\'unpublish\')">ရပ်ဆိုင်းမည်</button>'
+            : '<button class="small" onclick="contentAction(' + item.id +
+              ',\'publish\')">ထုတ်ဝေမည်</button>') +
+          '<button class="small danger" onclick="contentAction(' + item.id +
+          ',\'delete\')">ဖျက်မည်</button>' +
+          '</div></div>';
+      }).join('');
+    }).catch(function (e) {
+      box.innerHTML = '<div class="empty-note">အကြောင်းအရာ စာရင်း ရယူ၍ မရပါ။<br>' +
+        esc(e.message) + '</div>';
+    });
+}
+function editContent(id) {
+  var item = contentItems.filter(function (x) {
+    return String(x.id) === String(id);
+  })[0];
+  if (!item) return;
+  var colors = itemColors(item);
+  document.getElementById('ctId').value = item.id;
+  document.getElementById('ctNameMy').value = item.nameMy || item.name || '';
+  document.getElementById('ctMessageMy').value = item.messageMy || '';
+  document.getElementById('ctColor1').value = colors[0];
+  document.getElementById('ctColor2').value = colors[1];
+  document.getElementById('ctColor3').value = colors[2];
+  document.getElementById('ctEffect').value = item.effect || 'none';
+  document.getElementById('ctUnlockType').value = item.unlockType || 'free';
+  document.getElementById('ctUnlockLevel').value = item.unlockLevel || 0;
+  document.getElementById('ctPrice').value = item.price || 0;
+  document.getElementById('ctTier').value = item.tier || 'common';
+  document.getElementById('ctGender').value = item.gender || 'all';
+  document.getElementById('ctAnimated').checked = !!item.animated;
+  document.getElementById('ctFormTitle').textContent =
+    (item.nameMy || item.name || '') + ' ပြင်ရန်';
+  renderContentPreview();
+  document.getElementById('tab-content').scrollIntoView({ behavior:'smooth' });
+}
+function saveContent() {
+  var colors = contentFormColors();
+  var body = {
+    kind: contentKind,
+    nameMy: document.getElementById('ctNameMy').value.trim(),
+    colors: colors,
+    color1: colors[0], color2: colors[1], color3: colors[2],
+    effect: document.getElementById('ctEffect').value,
+    unlockType: document.getElementById('ctUnlockType').value,
+    unlockLevel: Number(document.getElementById('ctUnlockLevel').value) || 0,
+    price: Number(document.getElementById('ctPrice').value) || 0,
+    tier: document.getElementById('ctTier').value,
+    gender: document.getElementById('ctGender').value,
+    animated: document.getElementById('ctAnimated').checked
+  };
+  if (!body.nameMy) { showMsg('အမည် (မြန်မာ) ထည့်ပါ။', false); return; }
+  if (contentKind === 'announcement') {
+    var message = document.getElementById('ctMessageMy').value.trim();
+    if (message) body.messageMy = message;
+  }
+  var id = document.getElementById('ctId').value;
+  var req = id
+    ? api('PUT', '/api/admin/content/' + encodeURIComponent(id), body)
+    : api('POST', '/api/admin/content', body);
+  req.then(function () {
+    showMsg(id ? 'ပြင်ပြီးပါပြီ။' : 'အသစ် ထည့်ပြီးပါပြီ။', true);
+    resetContentForm(); loadContent();
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+function contentAction(id, action) {
+  var prompts = {
+    publish: 'ဤအကြောင်းအရာကို ကစားသူများထံ ထုတ်ဝေမှာ သေချာပါသလား?',
+    unpublish: 'ထုတ်ဝေမှုကို ရပ်ဆိုင်းမှာ သေချာပါသလား?',
+    delete: 'ဤအကြောင်းအရာကို အပြီးတိုင် ဖျက်မှာ သေချာပါသလား?'
+  };
+  if (!confirm(prompts[action] || 'သေချာပါသလား?')) return;
+  var req = action === 'delete'
+    ? api('DELETE', '/api/admin/content/' + encodeURIComponent(id))
+    : api('POST', '/api/admin/content/' + encodeURIComponent(id) + '/' + action, {});
+  req.then(function () {
+    showMsg('လုပ်ဆောင်ပြီးပါပြီ။', true); loadContent();
+  }).catch(function (e) { showMsg(e.message, false); });
+}
+
+/* ---------- Wiring: lazy-load new sections, live preview ---------- */
+document.getElementById('tabs').addEventListener('click', function (ev) {
+  var btn = ev.target.closest('button[data-tab]');
+  if (!btn) return;
+  if (btn.dataset.tab === 'appupdate') loadAppUpdates();
+  if (btn.dataset.tab === 'content') loadContent();
+});
+document.getElementById('contentKindTabs').addEventListener('click', function (ev) {
+  var btn = ev.target.closest('button[data-kind]');
+  if (!btn) return;
+  contentKind = btn.dataset.kind;
+  applyContentKindFields();
+  resetContentForm();
+  loadContent();
+});
+document.querySelectorAll(
+  '#tab-content input, #tab-content select, #tab-content textarea'
+).forEach(function (el) {
+  el.addEventListener('input', renderContentPreview);
+  el.addEventListener('change', renderContentPreview);
+});
+document.getElementById('auRollout').addEventListener('input', function () {
+  document.getElementById('auRolloutRange').value = this.value;
+});
+document.getElementById('auRolloutRange').addEventListener('input', function () {
+  document.getElementById('auRollout').value = this.value;
+});
+applyContentKindFields();
+renderContentPreview();
 </script>
 </body>
 </html>

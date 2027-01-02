@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const multiplayer = require('./multiplayer');
+const socialModule = require('./social');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -275,6 +276,32 @@ for (const [name, category, basePrice, reqLevel, description, onlyQualities]
     });
   }
 }
+// Name Change Card: consumable spent on display-name changes after the
+// first free one (see social.js). No nameMy column exists on shop_items,
+// so the Myanmar name rides in the description. ensureNameChangeCard()
+// below re-asserts price/active/stock on every startup regardless of the
+// shop catalog version, so existing production DBs get it too.
+const NAME_CHANGE_CARD_ITEM = {
+  sku: 'name-change-card',
+  name: 'Name Change Card',
+  category: 'consumables',
+  quality: 'standard',
+  buyPrice: 4500,
+  sellPrice: 1350,
+  stock: 999999,
+  active: true,
+  description: 'နာမည်ပြောင်းကဒ် — ပထမအကြိမ် အခမဲ့ပြီးနောက် အမည်ပြောင်းရန် ' +
+    'တစ်ကြိမ်လျှင် တစ်ကဒ် သုံးရပါသည်။ (One card per display-name ' +
+    'change after the first free change.)',
+  durabilityMax: 20,
+  precision: 50,
+  successBonus: 0,
+  damageRiskReduction: 0,
+  timeReduction: 0,
+  requiredLevel: 1,
+};
+SHOP_SEED_ITEMS.push({ ...NAME_CHANGE_CARD_ITEM });
+
 // SKUs from the first small seed catalog; deactivated by the v2 migration.
 const SHOP_OLD_SEED_SKUS = [
   'tool-screwdriver-set', 'tool-multimeter', 'tool-heat-gun', 'tool-microscope',
@@ -676,6 +703,14 @@ function createSqliteStore() {
       last_seen_at INTEGER,
       profile_name_blocked INTEGER NOT NULL DEFAULT 0,
       profile_photo_blocked INTEGER NOT NULL DEFAULT 0,
+      name_change_count INTEGER NOT NULL DEFAULT 0,
+      preset_avatar TEXT,
+      equipped_character TEXT,
+      equipped_outfit TEXT,
+      account_xp INTEGER NOT NULL DEFAULT 0,
+      account_spend_total INTEGER NOT NULL DEFAULT 0,
+      account_level50_frame_claimed INTEGER NOT NULL DEFAULT 0,
+      account_level50_frame_id TEXT,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS config(
@@ -914,6 +949,18 @@ function createSqliteStore() {
       source TEXT NOT NULL DEFAULT 'milestone',
       acquired_at INTEGER NOT NULL,
       PRIMARY KEY(player_id, theme_id));
+    CREATE TABLE IF NOT EXISTS player_characters(
+      player_id INTEGER NOT NULL,
+      character_id TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'free',
+      acquired_at INTEGER NOT NULL,
+      PRIMARY KEY(player_id, character_id));
+    CREATE TABLE IF NOT EXISTS player_outfits(
+      player_id INTEGER NOT NULL,
+      outfit_id TEXT NOT NULL,
+      source TEXT NOT NULL DEFAULT 'free',
+      acquired_at INTEGER NOT NULL,
+      PRIMARY KEY(player_id, outfit_id));
     CREATE TABLE IF NOT EXISTS friend_requests(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       from_id INTEGER NOT NULL,
@@ -963,6 +1010,31 @@ function createSqliteStore() {
       reward_json TEXT NOT NULL DEFAULT '{}',
       claimed_at INTEGER NOT NULL,
       UNIQUE(player_id, level));
+    CREATE TABLE IF NOT EXISTS custom_content(
+      id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL,
+      data_json TEXT NOT NULL DEFAULT '{}',
+      active INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      created_by TEXT);
+    CREATE INDEX IF NOT EXISTS custom_content_kind_active
+      ON custom_content(kind, active);
+    CREATE TABLE IF NOT EXISTS app_updates(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      version_code INTEGER NOT NULL,
+      version_name TEXT NOT NULL,
+      changelog_my TEXT NOT NULL DEFAULT '',
+      apk_url TEXT NOT NULL,
+      force_update INTEGER NOT NULL DEFAULT 0,
+      rollout_percent INTEGER NOT NULL DEFAULT 100,
+      status TEXT NOT NULL DEFAULT 'draft',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      published_at INTEGER,
+      created_by TEXT);
+    CREATE INDEX IF NOT EXISTS app_updates_status_published
+      ON app_updates(status, published_at);
   `);
   // Tolerate a DB file created by an earlier local build.
   const cols = db.prepare('PRAGMA table_info(players)').all().map((c) => c.name);
@@ -1008,6 +1080,14 @@ function createSqliteStore() {
     ['last_seen_at', 'INTEGER'],
     ['profile_name_blocked', 'INTEGER NOT NULL DEFAULT 0'],
     ['profile_photo_blocked', 'INTEGER NOT NULL DEFAULT 0'],
+    ['name_change_count', 'INTEGER NOT NULL DEFAULT 0'],
+    ['preset_avatar', 'TEXT'],
+    ['equipped_character', 'TEXT'],
+    ['equipped_outfit', 'TEXT'],
+    ['account_xp', 'INTEGER NOT NULL DEFAULT 0'],
+    ['account_spend_total', 'INTEGER NOT NULL DEFAULT 0'],
+    ['account_level50_frame_claimed', 'INTEGER NOT NULL DEFAULT 0'],
+    ['account_level50_frame_id', 'TEXT'],
   ]) {
     if (!cols.includes(col)) db.exec(`ALTER TABLE players ADD COLUMN ${col} ${def}`);
   }
@@ -1093,6 +1173,8 @@ function createSqliteStore() {
         }
       }
       await seedShopCatalog(this);
+      await ensureNameChangeCard(this);
+      await backfillAccountXp(this);
       await seedCoinPackages(this);
       await seedPhoneModels(this);
     },
@@ -1758,6 +1840,8 @@ function createSqliteStore() {
       db.prepare('DELETE FROM player_blocks WHERE blocker_id=? OR blocked_id=?').run(id, id);
       db.prepare('DELETE FROM player_frames WHERE player_id=?').run(id);
       db.prepare('DELETE FROM player_themes WHERE player_id=?').run(id);
+      db.prepare('DELETE FROM player_characters WHERE player_id=?').run(id);
+      db.prepare('DELETE FROM player_outfits WHERE player_id=?').run(id);
       db.prepare('DELETE FROM friend_requests WHERE from_id=? OR to_id=?').run(id, id);
       db.prepare('DELETE FROM friendships WHERE player_low=? OR player_high=?').run(id, id);
       db.prepare('DELETE FROM player_reports WHERE reporter_id=? OR reported_id=?').run(id, id);
@@ -1787,7 +1871,7 @@ function createSqliteStore() {
     },
     async playerByTokenHash(tokenHash, now) {
       const row = db.prepare(
-        `SELECT p.id, p.name, p.phone, p.pass_hash, p.stars, p.best, p.unlocked, p.score, p.coins, p.rep, p.upgrades, p.cert_issued_at, p.cert_code, p.gold_coins, p.locked_until, p.second_chance_pending, p.last_second_chance_day, p.disabled, p.cert_revoked, p.suspended, p.suspended_reason, p.trade_frozen, p.game_id, p.bio, p.display_name_changed_at, p.profile_photo_mime, p.profile_photo_updated_at, p.avatar_frame, p.profile_theme, p.show_online, p.show_last_seen, p.last_seen_at, p.profile_name_blocked, p.profile_photo_blocked, p.created_at, p.updated_at, s.device_hash AS session_device_hash, s.expires_at AS session_expires_at
+        `SELECT p.id, p.name, p.phone, p.pass_hash, p.stars, p.best, p.unlocked, p.score, p.coins, p.rep, p.upgrades, p.cert_issued_at, p.cert_code, p.gold_coins, p.locked_until, p.second_chance_pending, p.last_second_chance_day, p.disabled, p.cert_revoked, p.suspended, p.suspended_reason, p.trade_frozen, p.game_id, p.bio, p.display_name_changed_at, p.profile_photo_mime, p.profile_photo_updated_at, p.avatar_frame, p.profile_theme, p.show_online, p.show_last_seen, p.last_seen_at, p.profile_name_blocked, p.profile_photo_blocked, p.name_change_count, p.preset_avatar, p.equipped_character, p.equipped_outfit, p.account_xp, p.account_spend_total, p.account_level50_frame_claimed, p.account_level50_frame_id, p.created_at, p.updated_at, s.device_hash AS session_device_hash, s.expires_at AS session_expires_at
          FROM sessions s JOIN players p ON p.id=s.player_id
          WHERE s.token_hash=? AND s.expires_at>?
            AND COALESCE(p.disabled,0)=0 AND COALESCE(p.suspended,0)=0`
@@ -1829,7 +1913,10 @@ function createPostgresStore() {
     suspended, suspended_reason, trade_frozen, game_id, bio,
     display_name_changed_at, profile_photo_mime, profile_photo_updated_at,
     avatar_frame, profile_theme, show_online, show_last_seen, last_seen_at,
-    profile_name_blocked, profile_photo_blocked, created_at, updated_at`;
+    profile_name_blocked, profile_photo_blocked, name_change_count,
+    preset_avatar, equipped_character, equipped_outfit,
+    account_xp, account_spend_total, account_level50_frame_claimed,
+    account_level50_frame_id, created_at, updated_at`;
   function norm(row) {
     if (!row) return null;
     // pg returns BIGINT as string; normalise the numeric fields we use.
@@ -1855,9 +1942,12 @@ function createPostgresStore() {
                      'reporter_id', 'reported_id', 'context_id', 'reviewed_at',
                      'last_seen_at', 'display_name_changed_at',
                      'profile_photo_updated_at', 'show_online', 'show_last_seen',
-                     'profile_name_blocked', 'profile_photo_blocked',
+                     'profile_name_blocked', 'profile_photo_blocked', 'name_change_count',
+                     'account_xp', 'account_spend_total',
+                     'account_level50_frame_claimed',
                      'unread_count', 'other_id', 'blocker_id', 'blocked_id',
-                     'acquired_at']) {
+                     'acquired_at', 'version_code', 'rollout_percent',
+                     'force_update', 'published_at']) {
       if (row[k] != null) row[k] = Number(row[k]);
     }
     return row;
@@ -1937,6 +2027,14 @@ function createPostgresStore() {
           suspended INTEGER NOT NULL DEFAULT 0,
           suspended_reason TEXT,
           trade_frozen INTEGER NOT NULL DEFAULT 0,
+          name_change_count INTEGER NOT NULL DEFAULT 0,
+          preset_avatar TEXT,
+          equipped_character TEXT,
+          equipped_outfit TEXT,
+          account_xp BIGINT NOT NULL DEFAULT 0,
+          account_spend_total BIGINT NOT NULL DEFAULT 0,
+          account_level50_frame_claimed INTEGER NOT NULL DEFAULT 0,
+          account_level50_frame_id TEXT,
           created_at BIGINT NOT NULL,
           updated_at BIGINT NOT NULL);
         ALTER TABLE players ADD COLUMN IF NOT EXISTS best TEXT NOT NULL DEFAULT '{}';
@@ -2208,6 +2306,22 @@ function createPostgresStore() {
           player_id BIGINT NOT NULL, theme_id TEXT NOT NULL,
           source TEXT NOT NULL DEFAULT 'milestone', acquired_at BIGINT NOT NULL,
           PRIMARY KEY(player_id, theme_id));
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS name_change_count INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS preset_avatar TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS equipped_character TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS equipped_outfit TEXT;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS account_xp BIGINT NOT NULL DEFAULT 0;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS account_spend_total BIGINT NOT NULL DEFAULT 0;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS account_level50_frame_claimed INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE players ADD COLUMN IF NOT EXISTS account_level50_frame_id TEXT;
+        CREATE TABLE IF NOT EXISTS player_characters(
+          player_id BIGINT NOT NULL, character_id TEXT NOT NULL,
+          source TEXT NOT NULL DEFAULT 'free', acquired_at BIGINT NOT NULL,
+          PRIMARY KEY(player_id, character_id));
+        CREATE TABLE IF NOT EXISTS player_outfits(
+          player_id BIGINT NOT NULL, outfit_id TEXT NOT NULL,
+          source TEXT NOT NULL DEFAULT 'free', acquired_at BIGINT NOT NULL,
+          PRIMARY KEY(player_id, outfit_id));
         CREATE TABLE IF NOT EXISTS friend_requests(
           id BIGSERIAL PRIMARY KEY, from_id BIGINT NOT NULL, to_id BIGINT NOT NULL,
           status TEXT NOT NULL DEFAULT 'pending',
@@ -2236,6 +2350,26 @@ function createPostgresStore() {
           id BIGSERIAL PRIMARY KEY, player_id BIGINT NOT NULL,
           level INTEGER NOT NULL, reward_json TEXT NOT NULL DEFAULT '{}',
           claimed_at BIGINT NOT NULL, UNIQUE(player_id, level));
+        CREATE TABLE IF NOT EXISTS custom_content(
+          id TEXT PRIMARY KEY, kind TEXT NOT NULL,
+          data_json TEXT NOT NULL DEFAULT '{}',
+          active INTEGER NOT NULL DEFAULT 0,
+          created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+          created_by TEXT);
+        CREATE INDEX IF NOT EXISTS custom_content_kind_active
+          ON custom_content(kind, active);
+        CREATE TABLE IF NOT EXISTS app_updates(
+          id BIGSERIAL PRIMARY KEY, version_code BIGINT NOT NULL,
+          version_name TEXT NOT NULL,
+          changelog_my TEXT NOT NULL DEFAULT '',
+          apk_url TEXT NOT NULL,
+          force_update INTEGER NOT NULL DEFAULT 0,
+          rollout_percent INTEGER NOT NULL DEFAULT 100,
+          status TEXT NOT NULL DEFAULT 'draft',
+          created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+          published_at BIGINT, created_by TEXT);
+        CREATE INDEX IF NOT EXISTS app_updates_status_published
+          ON app_updates(status, published_at);
       `);
       const missingGameIds = await pool.query(
         "SELECT id FROM players WHERE game_id IS NULL OR game_id=''");
@@ -2251,6 +2385,8 @@ function createPostgresStore() {
         }
       }
       await seedShopCatalog(this);
+      await ensureNameChangeCard(this);
+      await backfillAccountXp(this);
       await seedCoinPackages(this);
       await seedPhoneModels(this);
     },
@@ -2974,6 +3110,8 @@ function createPostgresStore() {
       await pool.query('DELETE FROM player_blocks WHERE blocker_id=$1 OR blocked_id=$1', [id]);
       await pool.query('DELETE FROM player_frames WHERE player_id=$1', [id]);
       await pool.query('DELETE FROM player_themes WHERE player_id=$1', [id]);
+      await pool.query('DELETE FROM player_characters WHERE player_id=$1', [id]);
+      await pool.query('DELETE FROM player_outfits WHERE player_id=$1', [id]);
       await pool.query('DELETE FROM friend_requests WHERE from_id=$1 OR to_id=$1', [id]);
       await pool.query('DELETE FROM friendships WHERE player_low=$1 OR player_high=$1', [id]);
       await pool.query('DELETE FROM player_reports WHERE reporter_id=$1 OR reported_id=$1', [id]);
@@ -3621,6 +3759,65 @@ async function seedShopCatalog(storeRef) {
   }
   await storeRef.setConfig('shop_catalog_version', SHOP_CATALOG_VERSION, now);
   await storeRef.setConfig('shop_seeded', '1', now);
+}
+
+// Idempotently ensure the Name Change Card exists at its fixed price on
+// every startup (seedShopCatalog only runs on catalog-version change).
+async function ensureNameChangeCard(storeRef) {
+  const now = nowMs();
+  const existing = await storeRef.shopItemBySku(NAME_CHANGE_CARD_ITEM.sku);
+  if (!existing) {
+    await storeRef.createShopItem({ ...NAME_CHANGE_CARD_ITEM }, now);
+    return;
+  }
+  if (Number(existing.buy_price) !== NAME_CHANGE_CARD_ITEM.buyPrice ||
+      Number(existing.sell_price) !== NAME_CHANGE_CARD_ITEM.sellPrice ||
+      !Number(existing.active) ||
+      Number(existing.stock) < 999999 ||
+      Number(existing.required_level ?? 1) !== 1 ||
+      existing.category !== NAME_CHANGE_CARD_ITEM.category ||
+      existing.quality !== NAME_CHANGE_CARD_ITEM.quality ||
+      existing.name !== NAME_CHANGE_CARD_ITEM.name) {
+    await storeRef.updateShopItem(existing.id,
+      { ...NAME_CHANGE_CARD_ITEM }, now);
+  }
+}
+
+// One-time retroactive Account XP backfill from coin-transaction
+// history (shop buys incl. Name Change Card, character/outfit buys).
+// Guarded by a config flag and by only touching players whose spend/XP
+// are still zero, so it can never double-count or overwrite live XP.
+// Afterwards, any player already at Account Level 50+ receives the
+// one-time random frame reward.
+async function backfillAccountXp(storeRef) {
+  if (await storeRef.getConfig('account_xp_backfill_v1')) return;
+  const now = nowMs();
+  const rows = await storeRef.sqlAll(
+    `SELECT player_id, COALESCE(SUM(-amount),0) AS spend
+     FROM coin_transactions
+     WHERE amount<0 AND type IN
+       ('shop_buy','character_purchase','outfit_purchase')
+     GROUP BY player_id`, []);
+  for (const row of rows) {
+    const spend = Math.max(0, Math.floor(Number(row.spend) || 0));
+    if (!spend) continue;
+    await storeRef.sqlRun(
+      `UPDATE players SET account_spend_total=?, account_xp=?,
+       updated_at=? WHERE id=?
+         AND COALESCE(account_spend_total,0)=0
+         AND COALESCE(account_xp,0)=0`,
+      [spend, Math.floor(spend / socialModule.ACCOUNT_XP_COINS_PER_XP),
+        now, row.player_id]);
+  }
+  await storeRef.setConfig('account_xp_backfill_v1', '1', now);
+  const eligible = await storeRef.sqlAll(
+    `SELECT id FROM players WHERE account_xp>=?
+       AND COALESCE(account_level50_frame_claimed,0)=0`,
+    [socialModule.ACCOUNT_LEVEL50_XP]);
+  for (const row of eligible) {
+    await storeRef.sqlTransaction((tx) =>
+      socialModule.maybeGrantAccountLevel50FrameTx(tx, row.id, now));
+  }
 }
 
 // Wear from one use, in durability percent. Higher durabilityMax wears
@@ -4754,41 +4951,82 @@ async function shopTrade(req, res, action) {
       ownedAfter = ownedBefore - quantity;
     }
 
-    const fresh = await store.updateProgress(player.id, playerStatePayload(player, {
-      goldCoins: balanceAfter,
-    }), atMs);
-    await store.setShopStock(itemId, stockAfter, atMs);
-    await store.setInventoryQty(player.id, itemId, ownedAfter, durabilityAfter, atMs);
-
-    const acct = accountFields(fresh, atMs);
-    const response = {
-      ok: true,
-      duplicate: false,
-      action,
-      item: { ...publicShopItem(item), stock: stockAfter },
-      quantity,
-      unitPrice,
-      total,
-      coinDelta,
-      goldCoins: balanceAfter,
-      balance: balanceAfter,
-      owned: ownedAfter,
-      durabilityPercent: durabilityAfter,
-      lockedUntil: acct.lockedUntil,
-      tutorialOnly: acct.tutorialOnly,
-    };
-    await store.insertCoinTransaction({
-      playerId: player.id,
-      type: action === 'buy' ? 'shop_buy' : 'shop_sell',
-      amount: coinDelta, balanceAfter, level: null, phoneTier: null,
-      reason: (action === 'buy' ? 'shop_buy:' : 'shop_sell:') + item.name,
-      clientResultId, createdAt: atMs,
+    // Balance + stock + inventory + coin/shop transactions + Account
+    // XP (buy only; sell-back grants no XP) in one DB transaction.
+    const state = playerStatePayload(player, { goldCoins: balanceAfter });
+    const response = await store.sqlTransaction(async (tx) => {
+      await tx.sqlRun(
+        `UPDATE players SET stars=?, best=?, unlocked=?, score=?, coins=?,
+         gold_coins=?, locked_until=?, second_chance_pending=?,
+         last_second_chance_day=?, rep=?, upgrades=?, updated_at=?
+         WHERE id=?`,
+        [state.stars, state.best, state.unlocked, state.score,
+          state.goldCoins, state.goldCoins, state.lockedUntil,
+          state.secondChancePending ? 1 : 0, state.lastSecondChanceDay,
+          state.rep, state.upgrades, atMs, player.id]);
+      await tx.sqlRun(
+        'UPDATE shop_items SET stock=?, updated_at=? WHERE id=?',
+        [stockAfter, atMs, itemId]);
+      await tx.sqlRun(
+        `INSERT INTO player_inventory(player_id, item_id, quantity,
+          durability_percent, updated_at) VALUES(?,?,?,?,?)
+         ON CONFLICT(player_id, item_id)
+         DO UPDATE SET quantity=excluded.quantity,
+           durability_percent=excluded.durability_percent,
+           updated_at=excluded.updated_at`,
+        [player.id, itemId, ownedAfter, durabilityAfter, atMs]);
+      const acct = accountFields(
+        { ...player, gold_coins: balanceAfter }, atMs);
+      let account = null;
+      if (action === 'buy') {
+        account = await socialModule.grantAccountXpTx(
+          tx, player.id, total, atMs);
+      } else {
+        const prow = await tx.sqlGet(
+          `SELECT account_xp, account_spend_total FROM players WHERE id=?`,
+          [player.id]);
+        account = {
+          ...socialModule.accountProgress(prow && prow.account_xp),
+          accountSpendTotal: Math.max(0,
+            Math.floor(Number(prow && prow.account_spend_total) || 0)),
+          accountXpGained: 0,
+          accountLevelReward: null,
+        };
+      }
+      const resp = {
+        ok: true,
+        duplicate: false,
+        action,
+        item: { ...publicShopItem(item), stock: stockAfter },
+        quantity,
+        unitPrice,
+        total,
+        coinDelta,
+        goldCoins: balanceAfter,
+        balance: balanceAfter,
+        owned: ownedAfter,
+        durabilityPercent: durabilityAfter,
+        lockedUntil: acct.lockedUntil,
+        tutorialOnly: acct.tutorialOnly,
+        ...account,
+      };
+      await tx.sqlRun(
+        `INSERT INTO coin_transactions(player_id, type, amount,
+         balance_after, level, phone_tier, reason, client_result_id,
+         created_at) VALUES(?,?,?, ?,NULL,NULL,?,?,?)`,
+        [player.id, action === 'buy' ? 'shop_buy' : 'shop_sell',
+          coinDelta, balanceAfter,
+          (action === 'buy' ? 'shop_buy:' : 'shop_sell:') + item.name,
+          clientResultId, atMs]);
+      await tx.sqlRun(
+        `INSERT INTO shop_transactions(player_id, item_id, action,
+         quantity, unit_price, total, client_result_id, response_json,
+         created_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+        [player.id, itemId, action, quantity, unitPrice, total,
+          clientResultId, JSON.stringify(resp), atMs]);
+      return resp;
     });
-    await store.insertShopTx({
-      playerId: player.id, itemId, action, quantity, unitPrice, total,
-      clientResultId, responseJson: JSON.stringify(response), createdAt: atMs,
-    });
-    res.json(response);
+        res.json(response);
   });
 }
 app.post('/api/shop/buy', asyncHandler((req, res) => shopTrade(req, res, 'buy')));
@@ -6233,6 +6471,295 @@ app.get('/api/certificate/verify/:code', verifyRateLimit, asyncHandler(async (re
 // these versions with what it has and refreshes content when they differ.
 // Also carries the live economy config (tiers/lock/tutorial rule) and the
 // owner's active announcement, if any. Always allowed, even while locked.
+// Public app-version check for the installed Android app. Values live
+// in the config table (key 'app_version', JSON) so future updates need
+// no code change; defaults below apply until the owner overrides them.
+const APP_VERSION_DEFAULTS = {
+  versionCode: 17,
+  versionName: '2.9-native',
+  apkUrl: 'https://drive.google.com/uc?id=1u3mReZVsBOIF5t1Aqoe6GL2mUxWv9OxG&export=download',
+  notesMy: 'Profile အသစ် — ဓာတ်ပုံ၊ ဇာတ်ကောင် ၁၀ ဦး၊ ဝတ်စုံ ၁၂၀၊ ' +
+    'Avatar Frame ၈၀၊ Account Level',
+  mandatory: false,
+  minSupportedVersionCode: 16,
+};
+// ---- In-app update management (app_updates) ----
+// Admin creates a draft, publishes it, and GET /api/app-version then
+// serves it instead of the config defaults above. Rollout: when the
+// client sends ?gameId= or ?device=, a deterministic hash bucket
+// (0-99) decides inclusion; bucket >= rolloutPercent (and not a force
+// update) returns updateAvailable:false with versionCode:0 so the
+// client's "server versionCode > current" check stays false. With no
+// identifier param the update is reported as available (so Admin can
+// test the published payload) and rolloutPercent is included.
+function publicAppUpdate(row) {
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    versionCode: Number(row.version_code),
+    versionName: row.version_name,
+    changelogMy: row.changelog_my || '',
+    notesMy: row.changelog_my || '',
+    apkUrl: row.apk_url,
+    forceUpdate: !!Number(row.force_update),
+    mandatory: !!Number(row.force_update),
+    rolloutPercent: Number(row.rollout_percent),
+    rollout: Number(row.rollout_percent),
+    changelog: row.changelog_my || '',
+    status: row.status,
+    createdAt: new Date(Number(row.created_at)).toISOString(),
+    updatedAt: row.updated_at
+      ? new Date(Number(row.updated_at)).toISOString() : null,
+    publishedAt: row.published_at
+      ? new Date(Number(row.published_at)).toISOString() : null,
+    createdBy: row.created_by || null,
+  };
+}
+async function latestPublishedUpdate() {
+  try {
+    return await store.sqlGet(
+      `SELECT * FROM app_updates WHERE status='published'
+       ORDER BY published_at DESC, id DESC LIMIT 1`);
+  } catch { return null; } // table not migrated yet
+}
+function rolloutBucket(identifier) {
+  const h = crypto.createHash('sha256')
+    .update('fixmaster-rollout:' + String(identifier)).digest();
+  return h.readUInt32BE(0) % 100;
+}
+// Returns { value } normalized or { error } (Burmese). `existing` is
+// the stored row for partial PUT edits.
+function validateAppUpdate(body, existing) {
+  const b = body && typeof body === 'object' ? body : {};
+  const cur = existing ? publicAppUpdate(existing) : {};
+  const pick = (...keys) => {
+    for (const k of keys) if (b[k] !== undefined) return b[k];
+    return undefined;
+  };
+  const versionCodeRaw = pick('versionCode', 'version_code');
+  const versionCode = versionCodeRaw === undefined
+    ? cur.versionCode : Number(versionCodeRaw);
+  if (!Number.isInteger(versionCode) || versionCode < 1 ||
+      versionCode > 1000000000) {
+    return { error: 'versionCode သည် အပေါင်းကိန်းပြည့် ဖြစ်ရပါမည်။' };
+  }
+  const versionNameRaw = pick('versionName', 'version_name');
+  const versionName = versionNameRaw === undefined
+    ? cur.versionName : String(versionNameRaw).trim();
+  if (!versionName || versionName.length > 40) {
+    return { error: 'versionName လိုအပ်ပြီး ၄၀ လုံးထက် မကျော်ရပါ။' };
+  }
+  const changelogRaw = pick('changelogMy', 'changelog_my', 'notesMy',
+    'changelog', 'messageMy', 'message');
+  const changelogMy = changelogRaw === undefined
+    ? (cur.changelogMy || '') : String(changelogRaw).trim();
+  if (changelogMy.length > 2000) {
+    return { error: 'changelogMy သည် ၂၀၀၀ လုံးထက် မကျော်ရပါ။' };
+  }
+  const apkRaw = pick('apkUrl', 'apk_url');
+  const apkUrl = apkRaw === undefined ? cur.apkUrl : String(apkRaw).trim();
+  if (!apkUrl || apkUrl.length > 500 || !/^https:\/\//.test(apkUrl)) {
+    return { error: 'apkUrl သည် https:// ဖြင့် စသော လင့်ခ် ဖြစ်ရပါမည်။' };
+  }
+  const forceRaw = pick('forceUpdate', 'force_update', 'mandatory', 'force');
+  const forceUpdate = forceRaw === undefined
+    ? !!cur.forceUpdate : !!forceRaw;
+  const rolloutRaw = pick('rolloutPercent', 'rollout_percent', 'rollout');
+  const rolloutPercent = rolloutRaw === undefined
+    ? (cur.rolloutPercent === undefined ? 100 : cur.rolloutPercent)
+    : Number(rolloutRaw);
+  if (!Number.isInteger(rolloutPercent) || rolloutPercent < 0 ||
+      rolloutPercent > 100) {
+    return { error: 'rolloutPercent သည် 0–100 အတွင်း ကိန်းပြည့် ' +
+      'ဖြစ်ရပါမည်။' };
+  }
+  return { value: { versionCode, versionName, changelogMy, apkUrl,
+    forceUpdate, rolloutPercent } };
+}
+
+app.get('/api/app-version', asyncHandler(async (req, res) => {
+  let cfg = {};
+  try {
+    const raw = await store.getConfig('app_version');
+    if (raw) cfg = JSON.parse(raw) || {};
+  } catch { cfg = {}; }
+  const pick = (key, valid) => (valid(cfg[key]) ? cfg[key]
+    : APP_VERSION_DEFAULTS[key]);
+  const defaults = {
+    versionCode: pick('versionCode',
+      (v) => Number.isInteger(v) && v > 0),
+    versionName: pick('versionName',
+      (v) => typeof v === 'string' && v.length > 0),
+    apkUrl: pick('apkUrl',
+      (v) => typeof v === 'string' && /^https:\/\//.test(v)),
+    notesMy: pick('notesMy', (v) => typeof v === 'string'),
+    mandatory: pick('mandatory', (v) => typeof v === 'boolean'),
+    minSupportedVersionCode: pick('minSupportedVersionCode',
+      (v) => Number.isInteger(v) && v > 0),
+  };
+  const published = await latestPublishedUpdate();
+  if (!published) {
+    return res.json({ ok: true, ...defaults, updateAvailable: true,
+      rolloutPercent: 100, source: 'config' });
+  }
+  const update = publicAppUpdate(published);
+  const identifier = req.query.gameId || req.query.device ||
+    req.query.deviceId || null;
+  if (identifier && !update.forceUpdate && update.rolloutPercent < 100 &&
+      rolloutBucket(identifier) >= update.rolloutPercent) {
+    // Not in this rollout wave yet: versionCode 0 keeps the client's
+    // update check false; minSupported still applies.
+    return res.json({ ok: true, updateAvailable: false,
+      versionCode: 0, versionName: defaults.versionName, apkUrl: '',
+      notesMy: '', mandatory: false,
+      rolloutPercent: update.rolloutPercent,
+      minSupportedVersionCode: defaults.minSupportedVersionCode,
+      source: 'app_update_rollout' });
+  }
+  return res.json({ ok: true, updateAvailable: true,
+    versionCode: update.versionCode, versionName: update.versionName,
+    apkUrl: update.apkUrl, notesMy: update.changelogMy,
+    changelogMy: update.changelogMy, mandatory: update.forceUpdate,
+    forceUpdate: update.forceUpdate,
+    rolloutPercent: update.rolloutPercent,
+    minSupportedVersionCode: defaults.minSupportedVersionCode,
+    updateId: update.id, publishedAt: update.publishedAt,
+    source: 'app_update' });
+}));
+
+// Admin app-update CRUD. Every mutation is audit-logged.
+app.get('/api/admin/app-updates', asyncHandler(async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const rows = await store.sqlAll(
+    'SELECT * FROM app_updates ORDER BY id DESC');
+  const latest = await latestPublishedUpdate();
+  res.json({ ok: true, updates: rows.map(publicAppUpdate),
+    appUpdates: rows.map(publicAppUpdate),
+    currentPublishedId: latest ? Number(latest.id) : null });
+}));
+
+app.post('/api/admin/app-updates', asyncHandler(async (req, res) => {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const v = validateAppUpdate(body, null);
+  if (v.error) {
+    return res.status(400).json({ ok: false, code: 'INVALID_APP_UPDATE',
+      error: v.error });
+  }
+  const status = body.status === 'published' ? 'published' : 'draft';
+  const atMs = nowMs();
+  const out = await store.sqlRun(
+    `INSERT INTO app_updates(version_code, version_name, changelog_my,
+     apk_url, force_update, rollout_percent, status, created_at,
+     updated_at, published_at, created_by)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING *`,
+    [v.value.versionCode, v.value.versionName, v.value.changelogMy,
+     v.value.apkUrl, v.value.forceUpdate ? 1 : 0,
+     v.value.rolloutPercent, status, atMs, atMs,
+     status === 'published' ? atMs : null, admin.username || null]);
+  const row = out.rows && out.rows[0] ? out.rows[0]
+    : await store.sqlGet(
+        'SELECT * FROM app_updates ORDER BY id DESC LIMIT 1');
+  await audit(admin, 'app_update_create', 'app_update', row.id,
+    { ...v.value, status });
+  res.status(201).json({ ok: true, update: publicAppUpdate(row) });
+}));
+
+async function adminEditAppUpdate(req, res) {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const id = Number(req.params.id);
+  const existing = Number.isInteger(id)
+    ? await store.sqlGet('SELECT * FROM app_updates WHERE id=?', [id])
+    : null;
+  if (!existing) {
+    return res.status(404).json({ ok: false,
+      error: 'App update မတွေ့ပါ။' });
+  }
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const v = validateAppUpdate(body, existing);
+  if (v.error) {
+    return res.status(400).json({ ok: false, code: 'INVALID_APP_UPDATE',
+      error: v.error });
+  }
+  await store.sqlRun(
+    `UPDATE app_updates SET version_code=?, version_name=?,
+     changelog_my=?, apk_url=?, force_update=?, rollout_percent=?,
+     updated_at=? WHERE id=?`,
+    [v.value.versionCode, v.value.versionName, v.value.changelogMy,
+     v.value.apkUrl, v.value.forceUpdate ? 1 : 0,
+     v.value.rolloutPercent, nowMs(), id]);
+  await audit(admin, 'app_update_update', 'app_update', id, v.value);
+  const row = await store.sqlGet(
+    'SELECT * FROM app_updates WHERE id=?', [id]);
+  res.json({ ok: true, update: publicAppUpdate(row) });
+}
+app.put('/api/admin/app-updates/:id', asyncHandler(adminEditAppUpdate));
+app.post('/api/admin/app-updates/:id', asyncHandler(adminEditAppUpdate));
+
+async function adminAppUpdateTransition(req, res, action) {
+  const admin = await requireAdmin(req, res);
+  if (!admin) return;
+  const id = Number(req.params.id);
+  const existing = Number.isInteger(id)
+    ? await store.sqlGet('SELECT * FROM app_updates WHERE id=?', [id])
+    : null;
+  if (!existing) {
+    return res.status(404).json({ ok: false,
+      error: 'App update မတွေ့ပါ။' });
+  }
+  const atMs = nowMs();
+  if (action === 'publish') {
+    await store.sqlRun(
+      `UPDATE app_updates SET status='published', published_at=?,
+       updated_at=? WHERE id=?`, [atMs, atMs, id]);
+    await audit(admin, 'app_update_publish', 'app_update', id,
+      { versionCode: Number(existing.version_code) });
+  } else if (action === 'unpublish') {
+    await store.sqlRun(
+      `UPDATE app_updates SET status='unpublished', updated_at=?
+       WHERE id=?`, [atMs, id]);
+    await audit(admin, 'app_update_unpublish', 'app_update', id,
+      { versionCode: Number(existing.version_code) });
+  } else { // rollback: unpublish this update, re-publish the previous one
+    await store.sqlRun(
+      `UPDATE app_updates SET status='unpublished', updated_at=?
+       WHERE id=?`, [atMs, id]);
+    const previous = await store.sqlGet(
+      `SELECT * FROM app_updates WHERE status='published' AND id<>?
+       ORDER BY published_at DESC, id DESC LIMIT 1`, [id]);
+    if (previous) {
+      await store.sqlRun(
+        `UPDATE app_updates SET status='published', published_at=?,
+         updated_at=? WHERE id=?`, [atMs, atMs, previous.id]);
+    }
+    await audit(admin, 'app_update_rollback', 'app_update', id,
+      { versionCode: Number(existing.version_code),
+        rolledBackToId: previous ? Number(previous.id) : null,
+        rolledBackToVersionCode: previous
+          ? Number(previous.version_code) : null });
+    const current = await latestPublishedUpdate();
+    return res.json({ ok: true, rolledBackFromId: id,
+      current: current ? publicAppUpdate(current) : null,
+      update: current ? publicAppUpdate(current) : null });
+  }
+  const row = await store.sqlGet(
+    'SELECT * FROM app_updates WHERE id=?', [id]);
+  const current = await latestPublishedUpdate();
+  return res.json({ ok: true, update: publicAppUpdate(row),
+    currentPublishedId: current ? Number(current.id) : null });
+}
+app.post('/api/admin/app-updates/:id/publish',
+  asyncHandler((req, res) => adminAppUpdateTransition(req, res, 'publish')));
+app.post('/api/admin/app-updates/:id/unpublish',
+  asyncHandler((req, res) =>
+    adminAppUpdateTransition(req, res, 'unpublish')));
+app.post('/api/admin/app-updates/:id/rollback',
+  asyncHandler((req, res) =>
+    adminAppUpdateTransition(req, res, 'rollback')));
+
 app.get('/api/content-version', asyncHandler(async (req, res) => {
   const announcement = await store.activeAnnouncement();
   const coinPackages = await store.listCoinPackages(true);
@@ -7800,10 +8327,12 @@ app.get('/api/admin/audit', asyncHandler(async (req, res) => {
 }));
 
 // Player profile / friends / block / chat / milestone rewards (social.js).
-require('./social').registerSocialRoutes(app, {
+socialModule.registerSocialRoutes(app, {
   store, playerFromReq, requireAdmin, audit, nowMs, asyncHandler,
   actionRateOk, rateLimited, progressOf, goldCoinsOf, withPlayerLock,
   sniffImageMime, boundedInt, publicInventoryRow, publicCoinTransaction,
+  insertCoinTransaction: (tx) => store.insertCoinTransaction(tx),
+  grantAccountXpTx: socialModule.grantAccountXpTx,
   TOTAL_LEVELS, rankOf: multiplayer.rankForPlayer,
 });
 

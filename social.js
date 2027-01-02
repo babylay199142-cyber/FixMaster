@@ -22,32 +22,414 @@ const crypto = require('crypto');
 const PHOTO_MAX_BYTES = 1024 * 1024; // 1MB decoded
 const DISPLAY_NAME_MIN = 2;
 const DISPLAY_NAME_MAX = 30;
-const NAME_CHANGE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+// Display-name changes: first change free, later changes consume one
+// Name Change Card (Shop SKU below). No time cooldown any more.
+const NAME_CHANGE_CARD_SKU = 'name-change-card';
+const NAME_CHANGE_CARD_PRICE = 4500;
+const CHARACTER_PRICE = 8666;
 const BIO_MAX = 160;
 const CHAT_MAX_CHARS = 500;
 const FRIEND_CAP = 200;
 const ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
-const FRAMES = {
-  frame_level10: { id: 'frame_level10', name: 'Bronze Technician Frame',
-    nameMy: 'ကြေးဝါ နည်းပညာရှင် ဘောင်', quality: 'standard', milestoneLevel: 10 },
-  frame_level20: { id: 'frame_level20', name: 'Silver Technician Frame',
-    nameMy: 'ငွေ နည်းပညာရှင် ဘောင်', quality: 'standard', milestoneLevel: 20 },
-  frame_level50_premium: { id: 'frame_level50_premium',
-    name: 'Golden Master Frame', nameMy: 'ရွှေ ပညာရှင် ဘောင်',
-    quality: 'premium', milestoneLevel: 50 },
-  frame_level100_expert: { id: 'frame_level100_expert',
-    name: 'Expert Legend Frame', nameMy: 'ပညာရှင် ဒဏ္ဍာရီ ဘောင်',
-    quality: 'expert', milestoneLevel: 100 },
-};
+// Avatar frames: exactly 80. Distribution: starter 1, game_level 19
+// (completed game levels), account_level 30 (Account Level from Gold
+// Coin spending, see account XP below), random_reward 30 (only from
+// the Account Level 50 random reward / future events; equip only when
+// owned). Existing frame ids are preserved for compatibility.
+const FRAMES = (() => {
+  const palettes = [
+    ['#2563eb', '#93c5fd', '#facc15'], ['#dc2626', '#fca5a5', '#fde68a'],
+    ['#16a34a', '#86efac', '#fef08a'], ['#9333ea', '#d8b4fe', '#f0abfc'],
+    ['#f97316', '#fdba74', '#fde68a'], ['#0891b2', '#67e8f9', '#a5f3fc'],
+    ['#ec4899', '#f9a8d4', '#fbcfe8'], ['#111827', '#6b7280', '#d4af37'],
+    ['#d4af37', '#fde68a', '#fff7ed'], ['#0d9488', '#5eead4', '#ccfbf1'],
+    ['#7f1d1d', '#ef4444', '#fca5a5'], ['#1e3a8a', '#3b82f6', '#93c5fd'],
+    ['#65a30d', '#bef264', '#ecfccb'], ['#be185d', '#f472b6', '#fbcfe8'],
+    ['#475569', '#cbd5e1', '#f8fafc'],
+  ];
+  const motifs = [
+    ['screwdriver', 'ဝက်အူလှည့်'], ['wrench', 'ဂွင်း'], ['gear', 'ဂီယာ'],
+    ['circuit', 'ဆားကစ်'], ['flame', 'မီးတောက်'], ['lightning', 'လျှပ်စီး'],
+    ['star', 'ကြယ်'], ['crown', 'သရဖူ'], ['diamond', 'စိန်'],
+    ['shield', 'ဒိုင်း'], ['microchip', 'ချစ်ပ်'], ['battery', 'ဘက်ထရီ'],
+    ['camera', 'ကင်မရာ'], ['screen', 'မှန်'], ['speaker', 'စပီကာ'],
+    ['gold_coin', 'ရွှေဒင်္ဂါး'], ['dragon', 'နဂါး'], ['phoenix', 'ဖီးနစ်'],
+    ['lotus', 'ကြာပန်း'], ['wave', 'လှိုင်း'], ['aurora', 'အော်ရိုရာ'],
+    ['comet', 'ကြယ်တံခွန်'], ['moon', 'လ'], ['sun', 'နေ'],
+    ['tiger', 'ကျား'], ['eagle', 'လင်းယုန်'], ['ruby', 'ပတ္တမြား'],
+    ['emerald', 'မြ'], ['sapphire', 'နီလာ'], ['pearl', 'ပုလဲ'],
+    ['trophy', 'ဆုဖလား'], ['medal', 'ဆုတံဆိပ်'], ['rocket', 'ဒုံးပျံ'],
+    ['robot', 'စက်ရုပ်'], ['headphones', 'နားကြပ်'], ['antenna', 'အင်တင်နာ'],
+    ['magnet', 'သံလိုက်'], ['crystal', 'သလင်းကျောက်'],
+    ['rainbow', 'သက်တံ့'], ['galaxy', 'ဂလက်ဆီ'],
+  ];
+  const effects = ['spin_glow', 'flame', 'lightning', 'stardust', 'wave',
+    'gold_flow', 'sparkle', 'aurora'];
+  const adjectives = [
+    ['တောက်ပသော', 'Bright'], ['ခံ့ညားသော', 'Grand'],
+    ['ထူးခြားသော', 'Unique'], ['ကျက်သရေရှိသော', 'Elegant'],
+    ['ရဲရင့်သော', 'Bold'], ['နူးညံ့သော', 'Soft'],
+    ['ခေတ်မီသော', 'Modern'], ['ဒဏ္ဍာရီလာ', 'Legendary'],
+  ];
+  const qualityFor = (level) => level >= 90 ? 'legend'
+    : level >= 50 ? 'expert' : level >= 30 ? 'premium' : 'standard';
+  const frames = {};
+  let seq = 0;
+  function add(frame) {
+    const i = seq++;
+    const motif = motifs[(i * 7) % motifs.length];
+    const animated = frame.animated !== undefined ? frame.animated
+      : (frame.unlockType === 'random_reward' ? i % 5 !== 4
+        : frame.unlockLevel >= 10);
+    frames[frame.id] = {
+      quality: qualityFor(frame.unlockLevel || 1),
+      tier: qualityFor(frame.unlockLevel || 1),
+      milestoneLevel: frame.unlockType === 'game_level' ||
+          frame.unlockType === 'starter' ? frame.unlockLevel : undefined,
+      animated,
+      effect: animated ? effects[i % effects.length] : 'none',
+      colors: palettes[(i * 4) % palettes.length],
+      motif: motif[0],
+      ...frame,
+    };
+    if (frames[frame.id].milestoneLevel === undefined) {
+      delete frames[frame.id].milestoneLevel;
+    }
+    frames[frame.id].tier = frames[frame.id].quality;
+    return frames[frame.id];
+  }
+  function generatedName(i, suffixMy, suffixEn) {
+    const adj = adjectives[i % adjectives.length];
+    const motif = motifs[(i * 7) % motifs.length];
+    return {
+      name: adj[1] + ' ' + motif[0].replace(/_/g, ' ') + ' ' + suffixEn,
+      nameMy: adj[0] + ' ' + motif[1] + ' ' + suffixMy,
+    };
+  }
+  // Starter (every player, from game level 1).
+  add({ id: 'frame_starter', name: 'Starter Frame', nameMy: 'အစပြုသူ ဘောင်',
+    quality: 'standard', unlockType: 'starter', unlockLevel: 1,
+    animated: false, motif: 'screwdriver' });
+  // Game-level milestones (existing ids kept, plus new levels).
+  const gameFrames = [
+    [5, 'frame_level5'], [10, 'frame_level10'], [15, 'frame_level15'],
+    [20, 'frame_level20'], [25, 'frame_level25'], [30, 'frame_level30'],
+    [35, 'frame_level35'], [40, 'frame_level40'], [45, 'frame_level45'],
+    [50, 'frame_level50_premium'], [55, 'frame_level55'],
+    [60, 'frame_level60'], [65, 'frame_level65'], [70, 'frame_level70'],
+    [75, 'frame_level75'], [80, 'frame_level80'], [85, 'frame_level85'],
+    [90, 'frame_level90'], [100, 'frame_level100_expert'],
+  ];
+  const keptGameNames = {
+    frame_level10: ['Bronze Technician Frame', 'ကြေးဝါ နည်းပညာရှင် ဘောင်'],
+    frame_level20: ['Silver Technician Frame', 'ငွေ နည်းပညာရှင် ဘောင်'],
+    frame_level30: ['Skilled Technician Frame', 'ကျွမ်းကျင် နည်းပညာရှင် ဘောင်'],
+    frame_level50_premium: ['Golden Master Frame', 'ရွှေ ပညာရှင် ဘောင်'],
+    frame_level70: ['Master Technician Frame', 'ဆရာကြီး နည်းပညာရှင် ဘောင်'],
+    frame_level90: ['Grand Master Frame', 'မဟာပညာရှင် ဘောင်'],
+    frame_level100_expert: ['Expert Legend Frame', 'ပညာရှင် ဒဏ္ဍာရီ ဘောင်'],
+  };
+  for (const [level, id] of gameFrames) {
+    const kept = keptGameNames[id];
+    const gen = generatedName(seq, 'ဘောင်', 'Frame');
+    add({ id, name: kept ? kept[0] : gen.name,
+      nameMy: kept ? kept[1] : gen.nameMy,
+      quality: id === 'frame_level50_premium' ? 'premium'
+        : id === 'frame_level100_expert' ? 'expert' : qualityFor(level),
+      unlockType: 'game_level', unlockLevel: level });
+  }
+  // Account-level frames (30).
+  for (const level of [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20,
+      25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100]) {
+    const gen = generatedName(seq, 'အကောင့်ဘောင်', 'Account Frame');
+    add({ id: 'frame_account' + level, name: gen.name, nameMy: gen.nameMy,
+      unlockType: 'account_level', unlockLevel: level });
+  }
+  // Random-reward pool (30): Account Level 50 reward / future events.
+  for (let n = 1; n <= 30; n++) {
+    const gen = generatedName(seq, 'ကျပန်းဘောင်', 'Random Frame');
+    add({ id: 'frame_random_' + String(n).padStart(2, '0'),
+      name: gen.name, nameMy: gen.nameMy,
+      quality: n > 25 ? 'legend' : n > 18 ? 'expert'
+        : n > 10 ? 'premium' : 'standard',
+      unlockType: 'random_reward', unlockLevel: 50 });
+  }
+  return frames;
+})();
+
 const THEMES = {
   default: { id: 'default', name: 'Default Theme', nameMy: 'ပုံမှန် Theme',
-    liveAnimation: false },
+    liveAnimation: false, unlockLevel: 0 },
   live_animation_expert: { id: 'live_animation_expert',
     name: 'Live Animation Expert Theme',
     nameMy: 'Live Animation ပညာရှင် Theme', liveAnimation: true,
-    milestoneLevel: 100 },
+    milestoneLevel: 100, unlockLevel: 100 },
+  floating_tools_expert: { id: 'floating_tools_expert',
+    name: 'Floating Tools Expert Theme',
+    nameMy: 'ပျံဝဲကိရိယာ Theme', liveAnimation: true,
+    milestoneLevel: 100, unlockLevel: 100 },
 };
+
+// Playable profile characters. The first character a player picks is
+// free; each additional character costs CHARACTER_PRICE Gold Coins.
+const CHARACTERS = [
+  { id: 'laung_chi', name: 'Laung Chi', nameMy: 'လောင်ချီး', gender: 'male',
+    descMy: 'NayZin ကိုယ်တိုင် ဖန်တီးထားသော ဟာသကာတွန်း ဇာတ်လိုက်ကျော်ကြီး။',
+    styleMy: 'အုန်းမုတ်ခွက်ကေ၊ ခြုံထားသော အနက်ရောင်ဝတ်ရုံနှင့် ရယ်စရာ စပ်ဖြီးဖြီး မျက်နှာ။' },
+  { id: 'ko_aung', name: 'Ko Aung', nameMy: 'ကိုအောင်', gender: 'male',
+    descMy: 'စိတ်ရှည်ပြီး လက်ရာသေသပ်သော ဖုန်းပြုပြင်ရေးဆရာ။',
+    styleMy: 'ဆံပင်တို၊ သပ်ရပ်သော အင်္ကျီနှင့် ယုံကြည်မှုရှိသော အပြုံး။' },
+  { id: 'min_khant', name: 'Min Khant', nameMy: 'မင်းခန့်', gender: 'male',
+    descMy: 'နည်းပညာအသစ်များကို အမြဲလေ့လာနေသော လူငယ်ပညာရှင်။',
+    styleMy: 'ခေတ်မီဆံပင်ပုံစံ၊ နားကြပ်နှင့် စမတ်ကျသော ဝတ်စုံ။' },
+  { id: 'zaw_lin', name: 'Zaw Lin', nameMy: 'ဇော်လင်း', gender: 'male',
+    descMy: 'ဘုတ်အဆင့် ပြုပြင်မှုတွင် အထူးကျွမ်းကျင်သူ။',
+    styleMy: 'မျက်မှန်တပ်၊ လက်အိတ်ဝတ်ပြီး အာရုံစိုက်နေသော ပုံစံ။' },
+  { id: 'thet_naing', name: 'Thet Naing', nameMy: 'သက်နိုင်', gender: 'male',
+    descMy: 'ဖောက်သည်ကို စေတနာထားသော ဆိုင်ရှင်ဆရာ။',
+    styleMy: 'ပုဆိုးနှင့် တိုက်ပုံ ဝတ်ဆင်ထားသော မြန်မာဆန်ဆန် ပုံစံ။' },
+  { id: 'ma_myat', name: 'Ma Myat', nameMy: 'မမြတ်', gender: 'female',
+    descMy: 'တိကျသေချာပြီး လက်မြန်သော ဖုန်းပြုပြင်ရေးဆရာမ။',
+    styleMy: 'ဆံပင်ရှည် စည်းထားပြီး သပ်ရပ်သော အလုပ်ဝတ်စုံ။' },
+  { id: 'thandar_win', name: 'Thandar Win', nameMy: 'သန္တာဝင်း', gender: 'female',
+    descMy: 'မှန်လဲခြင်းနှင့် ကင်မရာပြုပြင်မှုတွင် ကျွမ်းကျင်သူ။',
+    styleMy: 'နူးညံ့သော အပြုံးနှင့် ခေတ်မီ ဝတ်စုံ။' },
+  { id: 'ei_ei_phyo', name: 'Ei Ei Phyo', nameMy: 'အိအိဖြိုး', gender: 'female',
+    descMy: 'Software ပြဿနာများကို မြန်ဆန်စွာ ဖြေရှင်းနိုင်သူ။',
+    styleMy: 'ဆံပင်တို၊ မျက်မှန်နှင့် စမတ်ကျသော ပုံစံ။' },
+  { id: 'hnin_si', name: 'Hnin Si', nameMy: 'နှင်းဆီ', gender: 'female',
+    descMy: 'ဖောက်သည်ဝန်ဆောင်မှုတွင် အကောင်းဆုံးဟု နာမည်ကြီးသူ။',
+    styleMy: 'ထမီနှင့် ရင်ဖုံးအင်္ကျီ ဝတ်ဆင်ထားသော မြန်မာဆန်ဆန် ပုံစံ။' },
+  { id: 'may_thu', name: 'May Thu', nameMy: 'မေသူ', gender: 'female',
+    descMy: 'စိန်ခေါ်မှုအသစ်များကို မကြောက်သော ရဲရင့်သည့် ပညာရှင်။',
+    styleMy: 'ဂျာကင်ဝတ်ပြီး ယုံကြည်မှုအပြည့်ရှိသော ပုံစံ။' },
+];
+const CHARACTER_BY_ID = Object.fromEntries(CHARACTERS.map((c) => [c.id, c]));
+
+// Preset profile avatars (client-drawn). Choosing one clears any
+// uploaded profile photo, and uploading a photo clears the preset.
+const PRESET_AVATARS = [
+  ['preset_01', 'နည်းပညာရှင်', 'Technician', '#2563eb', '#93c5fd'],
+  ['preset_02', 'ပညာရှင်', 'Master', '#d4af37', '#fef3c7'],
+  ['preset_03', 'လျှပ်စစ်ဆရာ', 'Circuit Pro', '#0d9488', '#99f6e4'],
+  ['preset_04', 'မှန်ဆရာ', 'Screen Pro', '#7c3aed', '#ddd6fe'],
+  ['preset_05', 'ဘုတ်ဆရာ', 'Board Pro', '#16a34a', '#bbf7d0'],
+  ['preset_06', 'ကင်မရာဆရာ', 'Camera Pro', '#ec4899', '#fbcfe8'],
+  ['preset_07', 'အားသွင်းဆရာ', 'Charging Pro', '#f97316', '#fed7aa'],
+  ['preset_08', 'အသံဆရာ', 'Audio Pro', '#0891b2', '#a5f3fc'],
+  ['preset_09', 'မြန်ဆန်သူ', 'Speedster', '#dc2626', '#fecaca'],
+  ['preset_10', 'တိကျသူ', 'Precision', '#475569', '#e2e8f0'],
+  ['preset_11', 'ရွှေလက်', 'Golden Hand', '#b45309', '#fde68a'],
+  ['preset_12', 'ဒဏ္ဍာရီ', 'Legend', '#111827', '#d4af37'],
+].map(([id, nameMy, nameEn, primary, secondary], i) => ({
+  id, index: i + 1, name: nameEn, nameMy, nameEn, primary, secondary,
+  styleMy: nameMy + ' ပုံစံ ကြိုတင်သတ်မှတ် Avatar',
+}));
+const PRESET_AVATAR_IDS = new Set(PRESET_AVATARS.map((a) => a.id));
+
+// 120 outfits, one global catalog: the same outfit can be worn by male
+// and female characters (the client renders the gender variant).
+// 20 free, then common x40 / rare x30 / special x20 / legend x10.
+const OUTFITS = (() => {
+  const garments = [
+    ['တီရှပ်နှင့် ဂျင်းဘောင်းဘီ', 'T-Shirt & Jeans'],
+    ['ရှပ်အင်္ကျီနှင့် စတိုင်ပန်', 'Shirt & Trousers'],
+    ['ပုဆိုးနှင့် တိုက်ပုံ', 'Longyi & Taikpon'],
+    ['ထမီနှင့် ရင်ဖုံးအင်္ကျီ', 'Htamein & Yinphone'],
+    ['ဟူဒီနှင့် အားကစားဘောင်းဘီ', 'Hoodie & Joggers'],
+    ['ဂျာကင်နှင့် ကာဂိုဘောင်းဘီ', 'Jacket & Cargo Pants'],
+    ['ဂါဝန်ရှည်', 'Long Dress'],
+    ['အားကစားဝတ်စုံ', 'Sportswear Set'],
+    ['လုပ်ငန်းခွင် ယူနီဖောင်း', 'Work Uniform'],
+    ['နည်းပညာရှင် အင်္ကျီ', 'Technician Shirt'],
+    ['သားရေဂျာကင် ဝတ်စုံ', 'Leather Jacket Set'],
+    ['ဂျင်းဂျာကင် ဝတ်စုံ', 'Denim Jacket Set'],
+    ['ပွဲတက်ဝတ်စုံ', 'Formal Suit Set'],
+    ['မြန်မာရိုးရာ ပွဲဝတ်စုံ', 'Traditional Ceremony Set'],
+    ['ကုတ်အင်္ကျီ ဝတ်စုံ', 'Coat Set'],
+    ['ဆွယ်တာနှင့် ဘောင်းဘီရှည်', 'Sweater & Long Pants'],
+    ['ဘောင်းဘီတို ဝတ်စုံ', 'Shorts Set'],
+    ['ခရီးသွား ဝတ်စုံ', 'Travel Outfit'],
+    ['မိုးကာဝတ်စုံ', 'Raincoat Set'],
+    ['ရွှေချည်ထိုး အထူးဝတ်စုံ', 'Gold-Embroidery Special Set'],
+  ];
+  const adjectives = [
+    ['နူးညံ့သော', 'Soft'], ['တောက်ပသော', 'Bright'],
+    ['ခေတ်မီသော', 'Modern'], ['ရိုးရှင်းသော', 'Simple'],
+    ['ကျက်သရေရှိသော', 'Elegant'], ['အေးမြသော', 'Cool'],
+    ['နွေးထွေးသော', 'Warm'], ['ရဲရင့်သော', 'Bold'],
+    ['သန့်ရှင်းသော', 'Clean'], ['ထူးခြားသော', 'Unique'],
+    ['ပေါ့ပါးသော', 'Light'], ['ခံ့ညားသော', 'Grand'],
+  ];
+  const colors = [
+    ['အပြာ', 'Blue', '#2563eb'], ['အနီ', 'Red', '#dc2626'],
+    ['အစိမ်း', 'Green', '#16a34a'], ['အဝါ', 'Yellow', '#eab308'],
+    ['လိမ္မော်', 'Orange', '#f97316'], ['ခရမ်း', 'Purple', '#9333ea'],
+    ['ပန်းရောင်', 'Pink', '#ec4899'], ['အနက်', 'Black', '#111827'],
+    ['အဖြူ', 'White', '#f8fafc'], ['မီးခိုး', 'Gray', '#6b7280'],
+    ['ရွှေ', 'Gold', '#d4af37'], ['ငွေ', 'Silver', '#c0c0c0'],
+    ['ကြက်သွေး', 'Maroon', '#7f1d1d'], ['စိမ်းပြာ', 'Teal', '#0d9488'],
+    ['နက်ပြာ', 'Navy', '#1e3a8a'],
+  ];
+  const patterns = [
+    ['solid', 'တစ်ရောင်တည်း'], ['stripes', 'အစင်းပါ'],
+    ['check', 'အကွက်ပါ'], ['floral', 'ပန်းပွင့်ပုံ'],
+    ['geometric', 'ဂျီဩမေတြီပုံ'], ['gradient', 'အရောင်ပြေး'],
+    ['dots', 'အစက်ပါ'], ['camo', 'စစ်ဝတ်ပုံ'],
+    ['traditional', 'ရိုးရာပုံ'], ['embroidery', 'ချည်ထိုးပုံ'],
+  ];
+  const tierOf = (index) => index <= 20
+    ? { tier: 'free', tierMy: 'အခမဲ့', price: 0 }
+    : index <= 60 ? { tier: 'common', tierMy: 'ပုံမှန်', price: 999 }
+    : index <= 90 ? { tier: 'rare', tierMy: 'ရှားပါး', price: 2499 }
+    : index <= 110 ? { tier: 'special', tierMy: 'အထူး', price: 4999 }
+    : { tier: 'legend', tierMy: 'ဒဏ္ဍာရီ', price: 8888 };
+  const out = [];
+  for (let index = 1; index <= 120; index++) {
+    const i = index - 1;
+    const garment = garments[(i * 11 + Math.floor(i / 20)) % garments.length];
+    const adj = adjectives[i % adjectives.length];
+    const color = colors[(i * 7) % colors.length];
+    const secondary = colors[(i * 7 + 5) % colors.length];
+    const accent = colors[(i * 7 + 10) % colors.length];
+    const pattern = patterns[(i * 3) % patterns.length];
+    const t = tierOf(index);
+    out.push({
+      id: 'outfit_' + String(index).padStart(3, '0'),
+      index,
+      nameMy: adj[0] + ' ' + color[0] + ' ' + garment[0],
+      nameEn: adj[1] + ' ' + color[1] + ' ' + garment[1],
+      tier: t.tier,
+      price: t.price,
+      primary: color[2],
+      secondary: secondary[2],
+      accent: accent[2],
+      pattern: pattern[0],
+      styleMy: color[0] + 'အရောင် ' + pattern[1] + ' ပုံစံ ' + t.tierMy +
+        ' ဝတ်စုံ — ယောက်ျားလေး/မိန်းကလေး နှစ်မျိုးလုံး ဝတ်ဆင်နိုင်ပါသည်။',
+    });
+  }
+  return out;
+})();
+const OUTFIT_BY_ID = Object.fromEntries(OUTFITS.map((o) => [o.id, o]));
+
+// ---------------------------------------------------------------------
+// Account Level (separate from Game Level 1-100).
+// Spending Gold Coins on shop items / Name Change Card (via shop) /
+// characters / outfits grants Account XP: 100 coins spent = 1 XP.
+// Cumulative spend is stored (account_spend_total) so the sub-100
+// remainder is never lost; account_xp is stored alongside it.
+// Level curve: cumulative XP required for level L = 2*(L-1)*L.
+//   L2=4 XP (400 coins), L10=180, L50=4,900 XP (490,000 coins spent,
+//   a heavy-spender milestone), L100=19,800 XP (1,980,000 coins).
+// Level is always derived from XP on the server, never client-supplied.
+// Sell-back grants no XP.
+// ---------------------------------------------------------------------
+const ACCOUNT_XP_COINS_PER_XP = 100;
+const ACCOUNT_LEVEL50_XP = 4900; // 2*49*50
+function accountXpForLevel(level) {
+  const l = Math.max(1, Math.floor(Number(level) || 1));
+  return 2 * (l - 1) * l;
+}
+function accountLevelForXp(xp) {
+  const x = Math.max(0, Math.floor(Number(xp) || 0));
+  return Math.max(1, Math.floor((1 + Math.sqrt(1 + 2 * x)) / 2));
+}
+function accountProgress(xpRaw) {
+  const xp = Math.max(0, Math.floor(Number(xpRaw) || 0));
+  const level = accountLevelForXp(xp);
+  const into = xp - accountXpForLevel(level);
+  const nextAt = accountXpForLevel(level + 1);
+  const span = nextAt - accountXpForLevel(level);
+  return {
+    accountLevel: level,
+    accountXp: xp,
+    accountXpIntoLevel: into,
+    accountXpForNextLevel: nextAt,
+    accountXpNeededForNextLevel: Math.max(0, nextAt - xp),
+    accountLevelProgress: span > 0 ? Math.min(1, into / span) : 0,
+  };
+}
+function frameUnlockConditionMy(frame) {
+  if (!frame) return '';
+  if (frame.price > 0 && frame.unlockType === 'price') {
+    return frame.price.toLocaleString('en-US') +
+      ' Gold Coins ဖြင့် ဝယ်ယူရမည်';
+  }
+  if (frame.unlockType === 'starter') {
+    return frame.price > 0
+      ? frame.price.toLocaleString('en-US') + ' Gold Coins ဖြင့် ဝယ်ယူရမည်'
+      : 'အစပြုသူတိုင်း ရရှိသည်';
+  }
+  if (frame.unlockType === 'account_level') {
+    return 'အကောင့်အဆင့် ' + frame.unlockLevel + ' ရောက်လျှင် Unlock ဖြစ်သည်';
+  }
+  if (frame.unlockType === 'random_reward') return 'ကျပန်းဆု';
+  return 'ဂိမ်းအဆင့် ' + frame.unlockLevel + ' ပြီးမြောက်လျှင် Unlock ဖြစ်သည်';
+}
+// Grant the one-time Account Level 50 random frame inside a DB
+// transaction (tx = portable sqlAll/sqlGet/sqlRun). Returns the frame
+// object when granted now, otherwise null. Idempotent: the claimed
+// flag is checked and set in the same transaction.
+async function maybeGrantAccountLevel50FrameTx(tx, playerId, atMs) {
+  const row = await tx.sqlGet(
+    `SELECT account_xp, account_level50_frame_claimed,
+            account_level50_frame_id FROM players WHERE id=?`, [playerId]);
+  if (!row || Number(row.account_level50_frame_claimed)) return null;
+  if (accountLevelForXp(row.account_xp) < 50) return null;
+  const ownedRows = await tx.sqlAll(
+    'SELECT frame_id FROM player_frames WHERE player_id=?', [playerId]);
+  const owned = new Set(ownedRows.map((r) => r.frame_id));
+  let pool = Object.values(FRAMES).filter(
+    (f) => f.unlockType === 'random_reward' && !owned.has(f.id));
+  if (!pool.length) {
+    pool = Object.values(FRAMES).filter((f) => !owned.has(f.id));
+  }
+  if (!pool.length) {
+    pool = Object.values(FRAMES).filter(
+      (f) => f.unlockType === 'random_reward');
+  }
+  const frame = pool[crypto.randomInt(pool.length)];
+  await tx.sqlRun(
+    `INSERT INTO player_frames(player_id, frame_id, source, acquired_at)
+     VALUES(?,?,'account_level50_random',?) ON CONFLICT DO NOTHING`,
+    [playerId, frame.id, atMs]);
+  await tx.sqlRun(
+    `UPDATE players SET account_level50_frame_claimed=1,
+     account_level50_frame_id=?, updated_at=? WHERE id=?`,
+    [frame.id, atMs, playerId]);
+  return { ...frame, unlockConditionMy: frameUnlockConditionMy(frame) };
+}
+// Add spend/XP for a coin purchase inside a DB transaction and grant
+// the Level-50 frame if this purchase crosses the threshold.
+// XP gain uses the stored spend remainder so nothing is lost, and is
+// added to stored XP (preserving any backfilled/manually set XP).
+async function grantAccountXpTx(tx, playerId, coinsSpent, atMs) {
+  const spent = Math.max(0, Math.floor(Number(coinsSpent) || 0));
+  const row = await tx.sqlGet(
+    `SELECT account_xp, account_spend_total FROM players WHERE id=?`,
+    [playerId]);
+  const oldSpend = Math.max(0, Math.floor(Number(row && row.account_spend_total) || 0));
+  const oldXp = Math.max(0, Math.floor(Number(row && row.account_xp) || 0));
+  const newSpend = oldSpend + spent;
+  const xpGain = Math.floor(((oldSpend % ACCOUNT_XP_COINS_PER_XP) + spent) /
+    ACCOUNT_XP_COINS_PER_XP);
+  const newXp = oldXp + xpGain;
+  if (spent > 0) {
+    await tx.sqlRun(
+      `UPDATE players SET account_spend_total=?, account_xp=?,
+       updated_at=? WHERE id=?`, [newSpend, newXp, atMs, playerId]);
+  }
+  const rewardFrame = await maybeGrantAccountLevel50FrameTx(
+    tx, playerId, atMs);
+  return {
+    ...accountProgress(newXp),
+    accountSpendTotal: newSpend,
+    accountXpGained: xpGain,
+    accountLevelReward: rewardFrame ? { frame: rewardFrame } : null,
+  };
+}
 
 // Default milestone rewards (NayZin's specification). The owner can edit
 // coin amounts / tool SKU / random-part category in Admin; frame and
@@ -96,15 +478,360 @@ function maskBanned(text) {
   return out;
 }
 
+
+// ---------------------------------------------------------------------
+// Admin-managed remote content (custom_content table). Active custom
+// items are merged into the built-in catalogs at request time, so the
+// owner can add frames/outfits/characters/themes/announcements from
+// Admin without an app update. Built-in ids can never be overwritten.
+// Validation is strict and server-side; unknown fields are stripped.
+// ---------------------------------------------------------------------
+const CUSTOM_KINDS = ['frame', 'outfit', 'character', 'theme',
+  'announcement'];
+const CUSTOM_ID_RE = /^[a-z0-9_]{3,48}$/;
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+const FRAME_EFFECTS = ['none', 'spin_glow', 'flame', 'lightning',
+  'stardust', 'wave', 'gold_flow', 'sparkle', 'aurora'];
+const FRAME_UNLOCK_TYPES = ['starter', 'game_level', 'account_level',
+  'random_reward', 'price'];
+const FRAME_QUALITIES = ['standard', 'premium', 'expert', 'legend'];
+const OUTFIT_TIERS = ['free', 'common', 'rare', 'special', 'legend'];
+const OUTFIT_TIER_PRICES = { free: 0, common: 999, rare: 2499,
+  special: 4999, legend: 8888 };
+const OUTFIT_PATTERNS = ['solid', 'stripes', 'check', 'floral',
+  'geometric', 'gradient', 'dots', 'camo', 'traditional', 'embroidery'];
+// Admin-client aliases (Web + Native admin already built against these
+// spellings); canonical values are what gets stored/served.
+const EFFECT_ALIASES = { glow: 'spin_glow', rainbow: 'aurora',
+  pulse: 'sparkle' };
+const UNLOCK_TYPE_ALIASES = { free: 'starter', level: 'game_level',
+  milestone: 'game_level', coins: 'price', purchase: 'price',
+  premium: 'random_reward', event: 'random_reward' };
+const OUTFIT_TIER_ALIASES = { epic: 'special', legendary: 'legend',
+  mythic: 'legend' };
+const FRAME_QUALITY_ALIASES = { epic: 'expert', legendary: 'legend',
+  mythic: 'legend', special: 'expert' };
+function canonicalUnlockType(raw) {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  const t = String(raw);
+  return UNLOCK_TYPE_ALIASES[t] || t;
+}
+function builtinKindOf(id) {
+  for (const kind of CUSTOM_KINDS) {
+    if (builtinIdExists(kind, id)) return kind;
+  }
+  return null;
+}
+
+function builtinIdExists(kind, id) {
+  if (kind === 'frame') return !!FRAMES[id];
+  if (kind === 'theme') return !!THEMES[id];
+  if (kind === 'character') return !!CHARACTER_BY_ID[id];
+  if (kind === 'outfit') return !!OUTFIT_BY_ID[id];
+  return false;
+}
+// Returns { item } (normalized) or { error } (Burmese message).
+function validateCustomContent(kind, raw) {
+  const bad = (error) => ({ error });
+  if (!CUSTOM_KINDS.includes(kind)) {
+    return bad('အမျိုးအစား (kind) မမှန်ပါ။ frame/outfit/character/' +
+      'theme/announcement တစ်ခုခု ဖြစ်ရပါမည်။');
+  }
+  const b = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+  if (!b) return bad('အချက်အလက် (item) ထည့်ရပါမည်။');
+  const id = String(b.id || '').trim();
+  if (!CUSTOM_ID_RE.test(id)) {
+    return bad('id သည် a-z, 0-9, _ သာ ပါဝင်ပြီး ၃–၄၈ လုံး ' +
+      'ဖြစ်ရပါမည်။');
+  }
+  const cleanStr = (v, max) => {
+    if (v === undefined || v === null) return undefined;
+    const t = String(v).trim().replace(/[\u0000-\u001f\u007f]/g, '');
+    return t.length > max ? null : t;
+  };
+  const intIn = (v, min, max) => {
+    if (v === undefined || v === null || v === '') return undefined;
+    const n = Number(v);
+    return Number.isInteger(n) && n >= min && n <= max ? n : null;
+  };
+  const colorsOf = (v) => {
+    if (v === undefined || v === null) return undefined;
+    if (!Array.isArray(v) || v.length < 1 || v.length > 5 ||
+        !v.every((c) => HEX_RE.test(String(c)))) return null;
+    return v.map((c) => String(c).toLowerCase());
+  };
+  const price = intIn(b.price, 0, 1000000);
+  if (price === null) {
+    return bad('ဈေးနှုန်း (price) သည် 0–1,000,000 အတွင်း ' +
+      'ကိန်းပြည့် ဖြစ်ရပါမည်။');
+  }
+  const nameMyRaw = kind === 'announcement'
+    ? (b.titleMy !== undefined ? b.titleMy : b.nameMy) : b.nameMy;
+  const nameMy = cleanStr(nameMyRaw, kind === 'announcement' ? 120 : 60);
+  if (!nameMy) {
+    return bad(kind === 'announcement'
+      ? 'ခေါင်းစဉ် (titleMy) လိုအပ်ပြီး ၁၂၀ လုံးထက် မကျော်ရပါ။'
+      : 'အမည် (nameMy) လိုအပ်ပြီး ၆၀ လုံးထက် မကျော်ရပါ။');
+  }
+  const name = cleanStr(b.name !== undefined ? b.name : b.nameEn, 60);
+  if (name === null) return bad('အင်္ဂလိပ်အမည် ၆၀ လုံးထက် မကျော်ရပါ။');
+  const aliasColors = [b.color1, b.color2, b.color3]
+    .filter((c) => c !== undefined && c !== null && c !== '');
+  const colors = aliasColors.length
+    ? colorsOf(aliasColors) : colorsOf(b.colors);
+  if (colors === null) {
+    return bad('အရောင် (colors) သည် #RRGGBB ပုံစံ ၁–၅ ခု ဖြစ်ရပါမည်။');
+  }
+  const effect = b.effect === undefined ? undefined
+    : (EFFECT_ALIASES[String(b.effect)] || String(b.effect));
+  if (effect !== undefined && !FRAME_EFFECTS.includes(effect)) {
+    return bad('effect မမှန်ပါ။ သုံးနိုင်သည်များမှာ ' +
+      FRAME_EFFECTS.join(', ') + ' ဖြစ်သည်။');
+  }
+  const motif = cleanStr(b.motif, 32);
+  if (motif === null || (motif && !/^[a-z0-9_]+$/.test(motif))) {
+    return bad('motif သည် a-z, 0-9, _ သာ ဖြစ်ရပါမည်။');
+  }
+  const unlockLevelRaw = intIn(
+    b.unlockLevel !== undefined ? b.unlockLevel : b.level, 0, 200);
+  if (unlockLevelRaw === null) {
+    return bad('unlockLevel သည် 0–200 အတွင်း ကိန်းပြည့် ဖြစ်ရပါမည်။');
+  }
+  const base = { id, nameMy, custom: true };
+  if (name) { base.name = name; base.nameEn = name; }
+
+  if (kind === 'frame') {
+    let unlockType = canonicalUnlockType(b.unlockType);
+    if (unlockType !== undefined &&
+        !FRAME_UNLOCK_TYPES.includes(unlockType)) {
+      return bad('unlockType မမှန်ပါ။ သုံးနိုင်သည်များမှာ ' +
+        FRAME_UNLOCK_TYPES.join(', ') + ' ဖြစ်သည်။');
+    }
+    const p = String(b.unlockType || '') === 'free' ? 0
+      : (price === undefined ? 0 : price);
+    if (!unlockType) unlockType = p > 0 ? 'price' : 'starter';
+    const maxLevel = unlockType === 'account_level' ? 200 : 100;
+    const unlockLevel = String(b.unlockType || '') === 'free' ? 0
+      : unlockLevelRaw === undefined
+        ? (unlockType === 'starter' || unlockType === 'price' ? 0 : 1)
+        : unlockLevelRaw;
+    if (unlockLevel > maxLevel) {
+      return bad('unlockLevel သည် ' + maxLevel + ' ထက် မကျော်ရပါ။');
+    }
+    const qualityRaw = b.quality !== undefined ? String(b.quality)
+      : (b.tier !== undefined ? String(b.tier) : undefined);
+    const quality = qualityRaw === undefined ? undefined
+      : (FRAME_QUALITY_ALIASES[qualityRaw] || qualityRaw);
+    if (quality !== undefined && !FRAME_QUALITIES.includes(quality)) {
+      return bad('quality/tier မမှန်ပါ။');
+    }
+    const eff = effect === undefined
+      ? (b.animated ? 'sparkle' : 'none') : effect;
+    const animated = b.animated !== undefined ? !!b.animated
+      : eff !== 'none';
+    const q = quality || (unlockLevel >= 90 ? 'legend'
+      : unlockLevel >= 50 ? 'expert' : unlockLevel >= 30 ? 'premium'
+      : 'standard');
+    return { item: { ...base, name: base.name || id,
+      quality: q, tier: q, unlockType, unlockLevel,
+      price: p, animated, effect: animated ? eff : 'none',
+      colors: colors || ['#2563eb', '#93c5fd', '#facc15'],
+      motif: motif || 'star' } };
+  }
+  if (kind === 'outfit') {
+    let tier = b.tier === undefined ? undefined
+      : (OUTFIT_TIER_ALIASES[String(b.tier)] || String(b.tier));
+    if (tier !== undefined && !OUTFIT_TIERS.includes(tier)) {
+      return bad('tier မမှန်ပါ။ သုံးနိုင်သည်များမှာ ' +
+        OUTFIT_TIERS.join(', ') + ' ဖြစ်သည်။');
+    }
+    const outfitUnlock = canonicalUnlockType(b.unlockType);
+    if (outfitUnlock !== undefined &&
+        !FRAME_UNLOCK_TYPES.includes(outfitUnlock)) {
+      return bad('unlockType မမှန်ပါ။');
+    }
+    const p = String(b.unlockType || '') === 'free' ? 0
+      : price === undefined
+        ? (tier ? OUTFIT_TIER_PRICES[tier] : 0) : price;
+    if (!tier) tier = p === 0 ? 'free' : 'common';
+    if (tier === 'free' && p > 0) tier = 'common';
+    const pattern = b.pattern === undefined ? 'solid' : String(b.pattern);
+    if (!OUTFIT_PATTERNS.includes(pattern)) {
+      return bad('pattern မမှန်ပါ။');
+    }
+    const hexField = (v, fallback) => {
+      if (v === undefined || v === null) return fallback;
+      return HEX_RE.test(String(v)) ? String(v).toLowerCase() : null;
+    };
+    const primary = hexField(
+      b.color1 !== undefined ? b.color1 : b.primary, colors && colors[0]);
+    const secondary = hexField(
+      b.color2 !== undefined ? b.color2 : b.secondary,
+      colors && colors[1]);
+    const accent = hexField(
+      b.color3 !== undefined ? b.color3 : b.accent, colors && colors[2]);
+    if (primary === null || secondary === null || accent === null) {
+      return bad('ဝတ်စုံအရောင်များသည် #RRGGBB ပုံစံ ဖြစ်ရပါမည်။');
+    }
+    const styleMy = cleanStr(b.styleMy, 300);
+    if (styleMy === null) return bad('styleMy ၃၀၀ လုံးထက် မကျော်ရပါ။');
+    return { item: { ...base, nameEn: base.nameEn || id, tier,
+      price: p, free: p === 0,
+      primary: primary || '#2563eb',
+      secondary: secondary || '#93c5fd',
+      accent: accent || '#facc15', pattern,
+      styleMy: styleMy || 'ယောက်ျားလေး/မိန်းကလေး နှစ်မျိုးလုံး ' +
+        'ဝတ်ဆင်နိုင်ပါသည်။' } };
+  }
+  if (kind === 'character') {
+    const gender = String(b.gender || '');
+    if (!['male', 'female'].includes(gender)) {
+      return bad('gender သည် male သို့မဟုတ် female ဖြစ်ရပါမည်။');
+    }
+    const descMy = cleanStr(b.descMy, 300);
+    const styleMy = cleanStr(b.styleMy, 300);
+    if (descMy === null || styleMy === null) {
+      return bad('descMy/styleMy ၃၀၀ လုံးထက် မကျော်ရပါ။');
+    }
+    const charUnlock = canonicalUnlockType(b.unlockType);
+    if (charUnlock !== undefined &&
+        !FRAME_UNLOCK_TYPES.includes(charUnlock)) {
+      return bad('unlockType မမှန်ပါ။');
+    }
+    return { item: { ...base, name: base.name || id, gender,
+      price: String(b.unlockType || '') === 'free' ? 0
+        : price === undefined ? CHARACTER_PRICE : price,
+      descMy: descMy || '', styleMy: styleMy || '',
+      ...(colors ? { colors } : {}) } };
+  }
+  if (kind === 'theme') {
+    const themeUnlock = canonicalUnlockType(b.unlockType);
+    if (themeUnlock !== undefined &&
+        !FRAME_UNLOCK_TYPES.includes(themeUnlock)) {
+      return bad('unlockType မမှန်ပါ။');
+    }
+    const unlockLevel = String(b.unlockType || '') === 'free' ? 0
+      : unlockLevelRaw === undefined ? 0 : unlockLevelRaw;
+    if (unlockLevel > 100) {
+      return bad('unlockLevel သည် 100 ထက် မကျော်ရပါ။');
+    }
+    return { item: { ...base, name: base.name || id,
+      liveAnimation: !!b.liveAnimation, unlockLevel,
+      ...(unlockLevel ? { milestoneLevel: unlockLevel } : {}),
+      colors: colors || ['#2563eb', '#93c5fd', '#facc15'],
+      effect: effect || 'none', motif: motif || 'star' } };
+  }
+  // announcement
+  const bodyMy = cleanStr(
+    b.messageMy !== undefined ? b.messageMy
+      : b.bodyMy !== undefined ? b.bodyMy : b.message, 1000);
+  if (!bodyMy) {
+    return bad('အကြောင်းအရာ (bodyMy) လိုအပ်ပြီး ၁၀၀၀ လုံးထက် ' +
+      'မကျော်ရပါ။');
+  }
+  const timeOf = (v) => {
+    if (v === undefined || v === null || v === '') return null;
+    const n = typeof v === 'number' ? v : Date.parse(String(v));
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : undefined;
+  };
+  const startsAt = timeOf(b.startsAt);
+  const endsAt = timeOf(b.endsAt);
+  if (startsAt === undefined || endsAt === undefined) {
+    return bad('startsAt/endsAt အချိန် ပုံစံ မမှန်ပါ။');
+  }
+  if (startsAt && endsAt && endsAt <= startsAt) {
+    return bad('endsAt သည် startsAt ထက် နောက်ကျရပါမည်။');
+  }
+  return { item: { id, titleMy: nameMy, nameMy, bodyMy,
+    startsAt, endsAt, custom: true } };
+}
+
 function registerSocialRoutes(app, deps) {
   const { store, playerFromReq, requireAdmin, audit, nowMs, asyncHandler,
     actionRateOk, rateLimited, progressOf, goldCoinsOf, withPlayerLock,
-    sniffImageMime, publicInventoryRow, rankOf } = deps;
+    sniffImageMime, publicInventoryRow, rankOf, insertCoinTransaction } = deps;
 
   const iso = (ms) => (ms == null ? null : new Date(Number(ms)).toISOString());
   const bodyOf = (req) => (req.body && typeof req.body === 'object' ? req.body : {});
   const lowHigh = (a, b) => [Math.min(Number(a), Number(b)),
     Math.max(Number(a), Number(b))];
+
+  // ---- admin-managed remote content (custom_content) ----
+  // Loaded fresh per request (small table) so Admin publish/unpublish
+  // takes effect immediately with no restart or app update.
+  async function customContentRows(kind) {
+    try {
+      return kind
+        ? await store.sqlAll(
+            'SELECT * FROM custom_content WHERE kind=? ORDER BY created_at, id',
+            [kind])
+        : await store.sqlAll(
+            'SELECT * FROM custom_content ORDER BY kind, created_at, id');
+    } catch { return []; } // table not migrated yet: built-ins only
+  }
+  function parseCustomItem(row) {
+    try {
+      const item = JSON.parse(row.data_json || '{}');
+      return item && typeof item === 'object' ? item : null;
+    } catch { return null; }
+  }
+  // Merged catalogs: built-ins first, active custom items appended.
+  // Custom ids can never collide with built-ins (enforced on write).
+  async function mergedCatalogs() {
+    const rows = (await customContentRows())
+      .filter((r) => Number(r.active) === 1);
+    const frames = { ...FRAMES };
+    const themes = { ...THEMES };
+    const characters = [...CHARACTERS];
+    const outfits = [...OUTFITS];
+    const announcements = [];
+    for (const row of rows) {
+      const item = parseCustomItem(row);
+      if (!item || item.id !== row.id) continue;
+      if (row.kind === 'frame' && !frames[item.id]) frames[item.id] = item;
+      else if (row.kind === 'theme' && !themes[item.id]) {
+        themes[item.id] = item;
+      } else if (row.kind === 'character' &&
+          !characters.some((c) => c.id === item.id)) characters.push(item);
+      else if (row.kind === 'outfit' &&
+          !outfits.some((o) => o.id === item.id)) outfits.push(item);
+      else if (row.kind === 'announcement') announcements.push(item);
+    }
+    return { frames, themes, characters, outfits, announcements,
+      characterById: Object.fromEntries(
+        characters.map((c) => [c.id, c])),
+      outfitById: Object.fromEntries(outfits.map((o) => [o.id, o])) };
+  }
+  function announcementInWindow(item, atMs) {
+    if (item.startsAt && atMs < Number(item.startsAt)) return false;
+    if (item.endsAt && atMs > Number(item.endsAt)) return false;
+    return true;
+  }
+  function publicCustomAnnouncement(item) {
+    return { id: item.id, titleMy: item.titleMy || item.nameMy || '',
+      bodyMy: item.bodyMy || '',
+      message: item.bodyMy || '',
+      startsAt: item.startsAt ? iso(item.startsAt) : null,
+      endsAt: item.endsAt ? iso(item.endsAt) : null,
+      active: true, source: 'custom' };
+  }
+  async function liveAnnouncements(catalogsOpt) {
+    const catalogs = catalogsOpt || await mergedCatalogs();
+    const atMs = nowMs();
+    const out = catalogs.announcements
+      .filter((a) => announcementInWindow(a, atMs))
+      .map(publicCustomAnnouncement);
+    try {
+      const legacy = await store.activeAnnouncement();
+      if (legacy) {
+        out.push({ id: 'legacy-' + Number(legacy.id),
+          titleMy: 'ကြေညာချက်', bodyMy: legacy.message,
+          message: legacy.message, startsAt: null, endsAt: null,
+          active: true, source: 'legacy' });
+      }
+    } catch { /* legacy announcements optional */ }
+    return out;
+  }
 
   async function requirePlayer(req, res) {
     const player = await playerFromReq(req);
@@ -118,7 +845,11 @@ function registerSocialRoutes(app, deps) {
   // Player row by Game ID (profile columns only — never phone/pass_hash).
   const PROFILE_COLS = `id, name, game_id, bio, avatar_frame, profile_theme,
     profile_photo_mime, profile_photo_updated_at, show_online, show_last_seen,
-    last_seen_at, stars, score, disabled, suspended, created_at`;
+    last_seen_at, stars, best, score, gold_coins, name_change_count,
+    preset_avatar, equipped_character, equipped_outfit,
+    account_xp, account_spend_total, account_level50_frame_claimed,
+    account_level50_frame_id,
+    disabled, suspended, created_at`;
   async function playerByGameId(gameId) {
     const gid = String(gameId || '').trim().toUpperCase().slice(0, 20);
     if (!/^PR-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(gid)) return null;
@@ -167,8 +898,8 @@ function registerSocialRoutes(app, deps) {
   // Privacy-safe public profile. Never includes phone/email/coins.
   function publicProfile(row, opts) {
     const o = opts || {};
-    const prog = progressOf({ stars: row.stars, best: '{}', score: row.score,
-      gold_coins: 0, rep: 5, upgrades: '{}' });
+    const prog = progressOf({ stars: row.stars, best: row.best || '{}',
+      score: row.score, gold_coins: 0, rep: 5, upgrades: '{}' });
     const atMs = nowMs();
     const lastSeen = row.last_seen_at ? Number(row.last_seen_at) : null;
     const showOnline = !!Number(row.show_online) && !o.hidePresence;
@@ -182,6 +913,16 @@ function registerSocialRoutes(app, deps) {
         ? '/api/players/' + row.game_id + '/photo' : null,
       avatarFrame: row.avatar_frame || null,
       profileTheme: row.profile_theme || 'default',
+      presetAvatar: row.preset_avatar || null,
+      equippedCharacter: row.equipped_character || null,
+      equippedCharacterDetail: row.equipped_character
+        ? ((o.catalogs && o.catalogs.characterById[row.equipped_character]) ||
+           CHARACTER_BY_ID[row.equipped_character] || null) : null,
+      equippedOutfit: row.equipped_outfit || null,
+      equippedOutfitDetail: row.equipped_outfit
+        ? ((o.catalogs && o.catalogs.outfitById[row.equipped_outfit]) ||
+           OUTFIT_BY_ID[row.equipped_outfit] || null) : null,
+      accountLevel: accountLevelForXp(row.account_xp),
       level: Math.min(100, prog.completed + 1),
       completedLevels: prog.completed,
       totalStars: prog.totalStars,
@@ -193,26 +934,112 @@ function registerSocialRoutes(app, deps) {
     };
   }
 
-  async function ownedFrames(playerId) {
+  function completedOfRow(row) {
+    if (!row) return 0;
+    return progressOf({ stars: row.stars, best: row.best || '{}',
+      score: row.score, gold_coins: row.gold_coins || 0, rep: 5,
+      upgrades: '{}' }).completed;
+  }
+  // A frame is usable when owned by row, or unlocked by game progress
+  // (starter/game_level) or Account Level (account_level). Random
+  // frames are usable only when owned.
+  // Level/progress gate only (ignores price and ownership).
+  function frameLevelMet(frame, ctx) {
+    if (!frame) return false;
+    if (frame.unlockType === 'starter' || frame.unlockType === 'price') {
+      return true;
+    }
+    if (frame.unlockType === 'account_level') {
+      return ctx.accountLevel >= frame.unlockLevel;
+    }
+    if (frame.unlockType === 'random_reward') return false;
+    return ctx.completed >= frame.unlockLevel;
+  }
+  function frameUnlocked(frame, ctx) {
+    if (!frame) return false;
+    if (ctx.ownedFrameIds && ctx.ownedFrameIds.has(frame.id)) return true;
+    // A priced custom frame must be bought (POST /api/profile/frame
+    // with buy:true) even when its level gate is already met.
+    if (frame.price > 0) return false;
+    return frameLevelMet(frame, ctx);
+  }
+  async function frameContext(playerId, rowOpt) {
+    const row = rowOpt || await profileRowById(playerId);
     const rows = await store.sqlAll(
       'SELECT frame_id, source, acquired_at FROM player_frames WHERE player_id=? ORDER BY acquired_at',
       [playerId]);
-    return rows.map((r) => ({ ...(FRAMES[r.frame_id] ||
-      { id: r.frame_id, name: r.frame_id, nameMy: r.frame_id }),
-      source: r.source, acquiredAt: iso(r.acquired_at) }));
+    return {
+      row,
+      completed: completedOfRow(row),
+      accountLevel: accountLevelForXp(row && row.account_xp),
+      ownedFrameRows: rows,
+      ownedFrameIds: new Set(rows.map((r) => r.frame_id)),
+    };
   }
-  async function ownedThemes(playerId) {
+  async function ownedFrames(playerId, ctxOpt, catalogsOpt) {
+    const ctx = ctxOpt || await frameContext(playerId);
+    const allFrames = catalogsOpt ? catalogsOpt.frames : FRAMES;
+    const byId = new Map();
+    for (const r of ctx.ownedFrameRows) {
+      const frame = allFrames[r.frame_id] || FRAMES[r.frame_id] ||
+        { id: r.frame_id, name: r.frame_id, nameMy: r.frame_id };
+      byId.set(r.frame_id, { ...frame,
+        unlockConditionMy: frameUnlockConditionMy(frame),
+        source: r.source, acquiredAt: iso(r.acquired_at) });
+    }
+    for (const frame of Object.values(allFrames)) {
+      if (!byId.has(frame.id) && frameUnlocked(frame, ctx)) {
+        byId.set(frame.id, { ...frame,
+          unlockConditionMy: frameUnlockConditionMy(frame),
+          source: frame.unlockType === 'account_level'
+            ? 'account_level' : 'milestone_level', acquiredAt: null });
+      }
+    }
+    return [...byId.values()];
+  }
+  async function ownedThemes(playerId, completedOpt, catalogsOpt) {
     const rows = await store.sqlAll(
       'SELECT theme_id, source, acquired_at FROM player_themes WHERE player_id=? ORDER BY acquired_at',
       [playerId]);
+    const completed = completedOpt !== undefined ? completedOpt
+      : completedOfRow(await profileRowById(playerId));
+    const allThemes = catalogsOpt ? catalogsOpt.themes : THEMES;
     const out = [{ ...THEMES.default, source: 'default', acquiredAt: null }];
+    const seen = new Set(['default']);
     for (const r of rows) {
-      if (r.theme_id === 'default') continue;
-      out.push({ ...(THEMES[r.theme_id] ||
+      if (seen.has(r.theme_id)) continue;
+      seen.add(r.theme_id);
+      out.push({ ...(allThemes[r.theme_id] || THEMES[r.theme_id] ||
         { id: r.theme_id, name: r.theme_id, nameMy: r.theme_id }),
         source: r.source, acquiredAt: iso(r.acquired_at) });
     }
+    for (const theme of Object.values(allThemes)) {
+      if (!seen.has(theme.id) &&
+          (theme.unlockLevel === 0 ||
+           (theme.unlockLevel && completed >= theme.unlockLevel))) {
+        out.push({ ...theme, source: 'milestone_level', acquiredAt: null });
+      }
+    }
     return out;
+  }
+  async function ownedCharacterRows(playerId) {
+    return store.sqlAll(
+      `SELECT character_id, source, acquired_at FROM player_characters
+       WHERE player_id=? ORDER BY acquired_at`, [playerId]);
+  }
+  async function ownedOutfitRows(playerId) {
+    return store.sqlAll(
+      `SELECT outfit_id, source, acquired_at FROM player_outfits
+       WHERE player_id=? ORDER BY acquired_at`, [playerId]);
+  }
+  async function nameChangeCardCount(playerId) {
+    const row = await store.sqlGet(
+      `SELECT i.quantity, i.reserved_quantity FROM player_inventory i
+       JOIN shop_items s ON s.id=i.item_id
+       WHERE i.player_id=? AND s.sku=?`, [playerId, NAME_CHANGE_CARD_SKU]);
+    if (!row) return 0;
+    return Math.max(0, Number(row.quantity || 0) -
+      Number(row.reserved_quantity || 0));
   }
 
   async function ownProfilePayload(player) {
@@ -220,56 +1047,174 @@ function registerSocialRoutes(app, deps) {
     const full = await store.sqlGet(
       `SELECT display_name_changed_at, profile_name_blocked,
               profile_photo_blocked FROM players WHERE id=?`, [player.id]);
-    const changedAt = full && full.display_name_changed_at
-      ? Number(full.display_name_changed_at) : null;
-    const nameChangeAvailableAt = changedAt &&
-      changedAt + NAME_CHANGE_COOLDOWN_MS > nowMs()
-      ? iso(changedAt + NAME_CHANGE_COOLDOWN_MS) : null;
+    const completed = completedOfRow(row);
+    const acct = accountProgress(row.account_xp);
+    const ctx = await frameContext(player.id, row);
+    const charRows = await ownedCharacterRows(player.id);
+    const outfitRows = await ownedOutfitRows(player.id);
+    const ownedCharIds = new Set(charRows.map((r) => r.character_id));
+    const ownedOutfitIds = new Set(outfitRows.map((r) => r.outfit_id));
+    const themeRows = await store.sqlAll(
+      'SELECT theme_id FROM player_themes WHERE player_id=?', [player.id]);
+    const ownedThemeIds = new Set(themeRows.map((r) => r.theme_id));
+    const nameChangeCount = Math.max(0,
+      Math.floor(Number(row.name_change_count) || 0));
+    const cards = await nameChangeCardCount(player.id);
+    const level50FrameId = row.account_level50_frame_id || null;
+    const catalogs = await mergedCatalogs();
     return {
-      ...publicProfile(row, { relationship: 'self' }),
+      ...publicProfile(row, { relationship: 'self', catalogs }),
       photoUrl: row.profile_photo_mime ? '/api/profile/photo' : null,
-      ownedFrames: await ownedFrames(player.id),
-      ownedThemes: await ownedThemes(player.id),
-      availableFrames: Object.values(FRAMES),
-      availableThemes: Object.values(THEMES),
+      ownedFrames: await ownedFrames(player.id, ctx, catalogs),
+      ownedThemes: await ownedThemes(player.id, completed, catalogs),
+      availableFrames: Object.values(catalogs.frames).map((frame) => ({
+        ...frame,
+        price: frame.price || 0,
+        unlockConditionMy: frameUnlockConditionMy(frame),
+        owned: frameUnlocked(frame, ctx),
+        purchasable: frame.price > 0 &&
+          !ctx.ownedFrameIds.has(frame.id) &&
+          (frameLevelMet(frame, ctx) ||
+           frame.unlockType === 'random_reward'),
+        equipped: row.avatar_frame === frame.id,
+      })),
+      availableThemes: Object.values(catalogs.themes).map((theme) => ({
+        ...theme,
+        unlockLevel: theme.unlockLevel || 0,
+        owned: theme.id === 'default' || ownedThemeIds.has(theme.id) ||
+          theme.unlockLevel === 0 ||
+          (!!theme.unlockLevel && completed >= theme.unlockLevel),
+        equipped: (row.profile_theme || 'default') === theme.id,
+      })),
+      announcements: await liveAnnouncements(catalogs),
+      nameChangeCount,
+      nameChangeCards: cards,
+      freeNameChangeAvailable: nameChangeCount === 0,
+      nameChangeCardPrice: NAME_CHANGE_CARD_PRICE,
+      nameChangeCardSku: NAME_CHANGE_CARD_SKU,
+      characterPrice: CHARACTER_PRICE,
+      presetAvatars: PRESET_AVATARS.map((a) => ({
+        ...a, selected: row.preset_avatar === a.id,
+        equipped: row.preset_avatar === a.id,
+      })),
+      characters: catalogs.characters.map((c) => ({
+        ...c, price: Number.isInteger(c.price) ? c.price : CHARACTER_PRICE,
+        owned: ownedCharIds.has(c.id),
+        equipped: row.equipped_character === c.id,
+      })),
+      ownedCharacters: charRows.map((r) => ({
+        ...(catalogs.characterById[r.character_id] ||
+          CHARACTER_BY_ID[r.character_id] ||
+          { id: r.character_id, nameMy: r.character_id }),
+        price: catalogs.characterById[r.character_id] &&
+            Number.isInteger(catalogs.characterById[r.character_id].price)
+          ? catalogs.characterById[r.character_id].price : CHARACTER_PRICE,
+        owned: true,
+        equipped: row.equipped_character === r.character_id,
+        source: r.source, acquiredAt: iso(r.acquired_at),
+      })),
+      ownedCharacterIds: [...ownedCharIds],
+      outfits: catalogs.outfits.map((o) => ({
+        ...o, free: o.price === 0,
+        owned: o.price === 0 || ownedOutfitIds.has(o.id),
+        equipped: row.equipped_outfit === o.id,
+      })),
+      ownedOutfits: outfitRows.map((r) => ({
+        ...(catalogs.outfitById[r.outfit_id] ||
+          OUTFIT_BY_ID[r.outfit_id] ||
+          { id: r.outfit_id, nameMy: r.outfit_id }),
+        free: !!(catalogs.outfitById[r.outfit_id] &&
+          catalogs.outfitById[r.outfit_id].price === 0),
+        owned: true, equipped: row.equipped_outfit === r.outfit_id,
+        source: r.source, acquiredAt: iso(r.acquired_at),
+      })),
+      ownedOutfitIds: [...ownedOutfitIds],
+      ...acct,
+      accountSpendTotal: Math.max(0,
+        Math.floor(Number(row.account_spend_total) || 0)),
+      accountLevel50Frame: {
+        claimed: !!Number(row.account_level50_frame_claimed),
+        frameId: level50FrameId,
+        frame: level50FrameId
+          ? (catalogs.frames[level50FrameId] || FRAMES[level50FrameId] ||
+             null) : null,
+      },
       privacy: {
         showOnline: !!Number(row.show_online),
         showLastSeen: !!Number(row.show_last_seen),
       },
-      nameChangeAvailableAt,
+      // Kept for old clients; name changes no longer have a cooldown.
+      nameChangeAvailableAt: null,
       nameBlocked: !!Number(full && full.profile_name_blocked),
       photoBlocked: !!Number(full && full.profile_photo_blocked),
       rank: rankOf ? await rankOf(player.id) : null,
-      goldCoins: goldCoinsOf(player),
+      goldCoins: goldCoinsOf(row),
     };
+  }
+
+  async function profileResponse(res, playerId, extra) {
+    const fresh = await store.playerById(playerId);
+    const profile = await ownProfilePayload(fresh);
+    return res.json({ ok: true, profile, goldCoins: profile.goldCoins,
+      ...(extra || {}) });
+  }
+  function sendError(res, e) {
+    return res.status(e.status).json({ ok: false, code: e.code,
+      error: e.error, ...(e.extra || {}) });
   }
 
   // ---- manifest for the game UI ----
   app.get('/api/social/manifest', asyncHandler(async (req, res) => {
+    const catalogs = await mergedCatalogs();
     res.json({
       ok: true,
-      frames: Object.values(FRAMES),
-      themes: Object.values(THEMES),
+      frames: Object.values(catalogs.frames).map((f) => ({ ...f,
+        price: f.price || 0,
+        unlockConditionMy: frameUnlockConditionMy(f) })),
+      themes: Object.values(catalogs.themes),
+      characters: catalogs.characters.map((c) => ({ ...c,
+        price: Number.isInteger(c.price) ? c.price : CHARACTER_PRICE })),
+      characterPrice: CHARACTER_PRICE,
+      outfits: catalogs.outfits.map((o) => ({ ...o,
+        free: o.price === 0 })),
+      announcements: await liveAnnouncements(catalogs),
+      presetAvatars: PRESET_AVATARS,
+      nameChangeCard: { sku: NAME_CHANGE_CARD_SKU,
+        price: NAME_CHANGE_CARD_PRICE, nameMy: 'နာမည်ပြောင်းကဒ်',
+        firstChangeFree: true },
+      accountLevel: {
+        coinsPerXp: ACCOUNT_XP_COINS_PER_XP,
+        xpForLevelFormula: '2*(L-1)*L',
+        level50Xp: ACCOUNT_LEVEL50_XP,
+        level50Reward: 'random_avatar_frame_once',
+      },
       reportCategories: REPORT_CATEGORIES,
       limits: {
         photoMaxBytes: PHOTO_MAX_BYTES,
         photoMimeTypes: ['image/png', 'image/jpeg', 'image/webp'],
         displayNameMin: DISPLAY_NAME_MIN,
         displayNameMax: DISPLAY_NAME_MAX,
-        nameChangeCooldownDays: NAME_CHANGE_COOLDOWN_MS / 86400000,
+        nameChangeCooldownDays: 0,
         bioMax: BIO_MAX,
         chatMaxChars: CHAT_MAX_CHARS,
         friendCap: FRIEND_CAP,
       },
       privacy: {
         publicProfileFields: ['gameId', 'displayName', 'bio', 'hasPhoto',
-          'avatarFrame', 'profileTheme', 'level', 'completedLevels',
-          'totalStars', 'online', 'lastSeenAt', 'memberSince'],
+          'avatarFrame', 'profileTheme', 'presetAvatar',
+          'equippedCharacter', 'equippedOutfit', 'accountLevel',
+          'level', 'completedLevels', 'totalStars', 'online',
+          'lastSeenAt', 'memberSince'],
         neverPublic: ['phone', 'email', 'goldCoins'],
         searchByPhone: false,
         photoRequiresAuth: true,
       },
     });
+  }));
+
+  // Active announcements (custom, in their time window, + legacy).
+  app.get('/api/announcements', asyncHandler(async (req, res) => {
+    res.json({ ok: true, announcements: await liveAnnouncements() });
   }));
 
   app.post('/api/presence/heartbeat', asyncHandler(async (req, res) => {
@@ -287,114 +1232,521 @@ function registerSocialRoutes(app, deps) {
     res.json({ ok: true, profile: await ownProfilePayload(player) });
   }));
 
+  function validateDisplayName(raw) {
+    const name = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (name.length < DISPLAY_NAME_MIN || name.length > DISPLAY_NAME_MAX ||
+        /[\u0000-\u001f\u007f]/.test(name)) {
+      return { error: { status: 400, code: 'INVALID_DISPLAY_NAME',
+        error: 'အမည်သည် ' + DISPLAY_NAME_MIN + '–' + DISPLAY_NAME_MAX +
+          ' လုံး အတွင်း ဖြစ်ရပါမည်။' } };
+    }
+    if (containsBanned(name) ||
+        RESERVED_NAME_WORDS.some((w) => name.toLowerCase().includes(w))) {
+      return { error: { status: 400, code: 'NAME_NOT_ALLOWED',
+        error: 'ဤအမည်ကို သုံး၍ မရပါ။ အခြားအမည် ရွေးပါ။' } };
+    }
+    if (/\d{7,}/.test(name.replace(/[\s-]/g, ''))) {
+      return { error: { status: 400, code: 'NAME_NOT_ALLOWED',
+        error: 'အမည်ထဲတွင် ဖုန်းနံပါတ် ထည့်၍ မရပါ။' } };
+    }
+    return { name };
+  }
+
+  // Apply a display-name change plus any extra profile column updates
+  // atomically. First change free; later changes consume one Name
+  // Change Card. Caller must hold withPlayerLock(playerId).
+  // Returns null on success or an error object {status, code, error}.
+  async function applyNameChange(playerId, rawName, extraSets, extraVals) {
+    const v = validateDisplayName(rawName);
+    if (v.error) return v.error;
+    const name = v.name;
+    const atMs = nowMs();
+    const full = await store.sqlGet(
+      `SELECT name, profile_name_blocked, name_change_count
+       FROM players WHERE id=?`, [playerId]);
+    const sets = [...(extraSets || [])];
+    const vals = [...(extraVals || [])];
+    let cardItemId = null;
+    if (name !== full.name) {
+      if (Number(full.profile_name_blocked)) {
+        return { status: 403, code: 'NAME_BLOCKED',
+          error: 'အမည်ပြောင်းခွင့်ကို စီမံသူက ပိတ်ထားပါသည်။' };
+      }
+      const dup = await store.sqlGet(
+        `SELECT id FROM players WHERE id<>? AND LOWER(name)=LOWER(?)`,
+        [playerId, name]);
+      if (dup) {
+        return { status: 409, code: 'NAME_TAKEN',
+          error: 'ဤအမည်ကို အခြားကစားသမား သုံးထားပြီးဖြစ်သည်။ ' +
+            'အခြားအမည် ရွေးပါ။' };
+      }
+      const count = Math.max(0, Math.floor(Number(full.name_change_count) || 0));
+      if (count > 0) {
+        const card = await store.sqlGet(
+          `SELECT s.id AS item_id, i.quantity, i.reserved_quantity
+           FROM shop_items s
+           LEFT JOIN player_inventory i
+             ON i.item_id=s.id AND i.player_id=?
+           WHERE s.sku=?`, [playerId, NAME_CHANGE_CARD_SKU]);
+        const available = card
+          ? Number(card.quantity || 0) - Number(card.reserved_quantity || 0)
+          : 0;
+        if (!card || available < 1) {
+          return { status: 403, code: 'NAME_CHANGE_CARD_REQUIRED',
+            error: 'နာမည်ပြောင်းရန် Name Change Card (နာမည်ပြောင်းကဒ်) ' +
+              'လိုအပ်ပါသည်။ Shop တွင် 4,500 Gold Coins ဖြင့် ' +
+              'ဝယ်ယူနိုင်ပါသည်။',
+            extra: { nameChangeCardPrice: NAME_CHANGE_CARD_PRICE,
+              nameChangeCardSku: NAME_CHANGE_CARD_SKU } };
+        }
+        cardItemId = Number(card.item_id);
+      }
+      sets.push('name=?', 'display_name_changed_at=?',
+        'name_change_count=COALESCE(name_change_count,0)+1');
+      vals.push(name, atMs);
+    }
+    if (!sets.length && !cardItemId) return null; // same-name no-op
+    await store.sqlTransaction(async (tx) => {
+      if (cardItemId) {
+        const upd = await tx.sqlRun(
+          `UPDATE player_inventory SET quantity=quantity-1, updated_at=?
+           WHERE player_id=? AND item_id=?
+             AND quantity>COALESCE(reserved_quantity,0)`,
+          [atMs, playerId, cardItemId]);
+        if (!upd.changes) {
+          const e = new Error('name change card unavailable');
+          e.profileError = { status: 403,
+            code: 'NAME_CHANGE_CARD_REQUIRED',
+            error: 'နာမည်ပြောင်းရန် Name Change Card (နာမည်ပြောင်းကဒ်) ' +
+              'လိုအပ်ပါသည်။ Shop တွင် 4,500 Gold Coins ဖြင့် ' +
+              'ဝယ်ယူနိုင်ပါသည်။' };
+          throw e;
+        }
+      }
+      if (sets.length) {
+        await tx.sqlRun(
+          `UPDATE players SET ${sets.join(', ')}, updated_at=? WHERE id=?`,
+          [...vals, atMs, playerId]);
+      }
+    }).catch((e) => {
+      if (e && e.profileError) throw e.profileError;
+      throw e;
+    });
+    return null;
+  }
+
+  async function checkFrameEquip(playerId, frameId, catalogsOpt) {
+    const catalogs = catalogsOpt || await mergedCatalogs();
+    const frame = catalogs.frames[frameId];
+    if (!frame) {
+      return { status: 400, code: 'UNKNOWN_FRAME',
+        error: 'Avatar frame မမှန်ပါ။' };
+    }
+    const ctx = await frameContext(playerId);
+    if (!frameUnlocked(frame, ctx)) {
+      return { status: 403, code: 'FRAME_NOT_OWNED',
+        error: 'ဤ Avatar frame ကို မရရှိသေးပါ။ ' +
+          frameUnlockConditionMy(frame) + '။',
+        extra: { unlockType: frame.unlockType,
+          unlockLevel: frame.unlockLevel, price: frame.price || 0,
+          purchasable: frame.price > 0,
+          unlockConditionMy: frameUnlockConditionMy(frame) } };
+    }
+    return null;
+  }
+  async function checkThemeEquip(playerId, themeId, catalogsOpt) {
+    const catalogs = catalogsOpt || await mergedCatalogs();
+    const theme = catalogs.themes[themeId];
+    if (!theme) {
+      return { status: 400, code: 'UNKNOWN_THEME',
+        error: 'Profile theme မမှန်ပါ။' };
+    }
+    if (themeId === 'default') return null;
+    const owned = await store.sqlGet(
+      'SELECT theme_id FROM player_themes WHERE player_id=? AND theme_id=?',
+      [playerId, themeId]);
+    if (owned) return null;
+    const completed = completedOfRow(await profileRowById(playerId));
+    if (theme.unlockLevel === 0) return null;
+    if (theme.unlockLevel && completed >= theme.unlockLevel) return null;
+    if (theme.unlockLevel >= 100) {
+      return { status: 403, code: 'THEME_LOCKED_LEVEL100',
+        error: 'အဆင့် 100 တွင် Unlock ဖြစ်မည်',
+        extra: { unlockLevel: 100, completedLevels: completed } };
+    }
+    return { status: 403, code: 'THEME_NOT_OWNED',
+      error: 'ဤ Profile theme ကို မရရှိသေးပါ။' };
+  }
+
   app.put('/api/profile', asyncHandler(async (req, res) => {
     const player = await requirePlayer(req, res);
     if (!player) return;
     const body = bodyOf(req);
-    const atMs = nowMs();
-    const full = await store.sqlGet(
-      `SELECT name, display_name_changed_at, profile_name_blocked
-       FROM players WHERE id=?`, [player.id]);
-    const sets = [];
-    const vals = [];
-
-    if (body.displayName !== undefined) {
-      const name = String(body.displayName || '').trim()
-        .replace(/\s+/g, ' ');
-      if (name.length < DISPLAY_NAME_MIN || name.length > DISPLAY_NAME_MAX ||
-          /[\u0000-\u001f\u007f]/.test(name)) {
-        return res.status(400).json({ ok: false, code: 'INVALID_DISPLAY_NAME',
-          error: 'အမည်သည် ' + DISPLAY_NAME_MIN + '–' + DISPLAY_NAME_MAX +
-            ' လုံး အတွင်း ဖြစ်ရပါမည်။' });
-      }
-      if (containsBanned(name) ||
-          RESERVED_NAME_WORDS.some((w) => name.toLowerCase().includes(w))) {
-        return res.status(400).json({ ok: false, code: 'NAME_NOT_ALLOWED',
-          error: 'ဤအမည်ကို သုံး၍ မရပါ။ အခြားအမည် ရွေးပါ။' });
-      }
-      if (/\d{7,}/.test(name.replace(/[\s-]/g, ''))) {
-        return res.status(400).json({ ok: false, code: 'NAME_NOT_ALLOWED',
-          error: 'အမည်ထဲတွင် ဖုန်းနံပါတ် ထည့်၍ မရပါ။' });
-      }
-      if (name !== full.name) {
-        if (Number(full.profile_name_blocked)) {
-          return res.status(403).json({ ok: false, code: 'NAME_BLOCKED',
-            error: 'အမည်ပြောင်းခွင့်ကို စီမံသူက ပိတ်ထားပါသည်။' });
+    await withPlayerLock(player.id, async () => {
+      const sets = [];
+      const vals = [];
+      if (body.bio !== undefined) {
+        const bio = String(body.bio || '').trim()
+          .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
+        if (bio.length > BIO_MAX) {
+          return res.status(400).json({ ok: false, code: 'BIO_TOO_LONG',
+            error: 'Bio သည် ' + BIO_MAX + ' လုံးထက် မကျော်ရပါ။' });
         }
-        const changedAt = full.display_name_changed_at
-          ? Number(full.display_name_changed_at) : null;
-        if (changedAt && atMs - changedAt < NAME_CHANGE_COOLDOWN_MS) {
-          return res.status(429).json({ ok: false, code: 'NAME_CHANGE_COOLDOWN',
-            error: 'အမည်ကို ၇ ရက်တစ်ကြိမ်သာ ပြောင်းနိုင်ပါသည်။',
-            nameChangeAvailableAt: iso(changedAt + NAME_CHANGE_COOLDOWN_MS) });
+        if (containsBanned(bio)) {
+          return res.status(400).json({ ok: false, code: 'BIO_NOT_ALLOWED',
+            error: 'Bio ထဲတွင် မသင့်လျော်သော စာလုံး ပါနေပါသည်။' });
         }
-        sets.push('name=?', 'display_name_changed_at=?');
-        vals.push(name, atMs);
+        sets.push('bio=?'); vals.push(bio);
       }
-    }
-    if (body.bio !== undefined) {
-      const bio = String(body.bio || '').trim()
-        .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '');
-      if (bio.length > BIO_MAX) {
-        return res.status(400).json({ ok: false, code: 'BIO_TOO_LONG',
-          error: 'Bio သည် ' + BIO_MAX + ' လုံးထက် မကျော်ရပါ။' });
-      }
-      if (containsBanned(bio)) {
-        return res.status(400).json({ ok: false, code: 'BIO_NOT_ALLOWED',
-          error: 'Bio ထဲတွင် မသင့်လျော်သော စာလုံး ပါနေပါသည်။' });
-      }
-      sets.push('bio=?'); vals.push(bio);
-    }
-    if (body.avatarFrame !== undefined) {
-      if (body.avatarFrame === null || body.avatarFrame === '') {
-        sets.push('avatar_frame=?'); vals.push(null);
-      } else {
-        const frameId = String(body.avatarFrame);
-        if (!FRAMES[frameId]) {
-          return res.status(400).json({ ok: false, code: 'UNKNOWN_FRAME',
-            error: 'Avatar frame မမှန်ပါ။' });
-        }
-        const owned = await store.sqlGet(
-          'SELECT frame_id FROM player_frames WHERE player_id=? AND frame_id=?',
-          [player.id, frameId]);
-        if (!owned) {
-          return res.status(403).json({ ok: false, code: 'FRAME_NOT_OWNED',
-            error: 'ဤ Avatar frame ကို မရရှိသေးပါ။' });
-        }
-        sets.push('avatar_frame=?'); vals.push(frameId);
-      }
-    }
-    if (body.profileTheme !== undefined) {
-      const themeId = String(body.profileTheme || 'default');
-      if (!THEMES[themeId]) {
-        return res.status(400).json({ ok: false, code: 'UNKNOWN_THEME',
-          error: 'Profile theme မမှန်ပါ။' });
-      }
-      if (themeId !== 'default') {
-        const owned = await store.sqlGet(
-          'SELECT theme_id FROM player_themes WHERE player_id=? AND theme_id=?',
-          [player.id, themeId]);
-        if (!owned) {
-          return res.status(403).json({ ok: false, code: 'THEME_NOT_OWNED',
-            error: 'ဤ Profile theme ကို မရရှိသေးပါ။' });
+      if (body.avatarFrame !== undefined) {
+        if (body.avatarFrame === null || body.avatarFrame === '') {
+          sets.push('avatar_frame=?'); vals.push(null);
+        } else {
+          const frameId = String(body.avatarFrame);
+          const err = await checkFrameEquip(player.id, frameId);
+          if (err) return sendError(res, err);
+          sets.push('avatar_frame=?'); vals.push(frameId);
         }
       }
-      sets.push('profile_theme=?'); vals.push(themeId);
-    }
-    if (body.showOnline !== undefined) {
-      sets.push('show_online=?'); vals.push(body.showOnline ? 1 : 0);
-    }
-    if (body.showLastSeen !== undefined) {
-      sets.push('show_last_seen=?'); vals.push(body.showLastSeen ? 1 : 0);
-    }
-    if (sets.length) {
-      sets.push('updated_at=?'); vals.push(atMs, player.id);
-      await store.sqlRun(
-        `UPDATE players SET ${sets.join(', ')} WHERE id=?`, vals);
-    }
-    const fresh = await store.playerById(player.id);
-    res.json({ ok: true, profile: await ownProfilePayload(fresh) });
+      if (body.profileTheme !== undefined) {
+        const themeId = String(body.profileTheme || 'default');
+        const err = await checkThemeEquip(player.id, themeId);
+        if (err) return sendError(res, err);
+        sets.push('profile_theme=?'); vals.push(themeId);
+      }
+      if (body.showOnline !== undefined) {
+        sets.push('show_online=?'); vals.push(body.showOnline ? 1 : 0);
+      }
+      if (body.showLastSeen !== undefined) {
+        sets.push('show_last_seen=?'); vals.push(body.showLastSeen ? 1 : 0);
+      }
+      try {
+        if (body.displayName !== undefined) {
+          const err = await applyNameChange(
+            player.id, body.displayName, sets, vals);
+          if (err) return sendError(res, err);
+        } else if (sets.length) {
+          await store.sqlRun(
+            `UPDATE players SET ${sets.join(', ')}, updated_at=? WHERE id=?`,
+            [...vals, nowMs(), player.id]);
+        }
+      } catch (e) {
+        if (e && e.status && e.code) return sendError(res, e);
+        throw e;
+      }
+      return profileResponse(res, player.id);
+    });
   }));
+
+  app.post('/api/profile/name', asyncHandler(async (req, res) => {
+    const player = await requirePlayer(req, res);
+    if (!player) return;
+    const body = bodyOf(req);
+    const raw = body.displayName !== undefined ? body.displayName : body.name;
+    if (raw === undefined) {
+      return res.status(400).json({ ok: false,
+        code: 'INVALID_DISPLAY_NAME', error: 'အမည်အသစ် ထည့်ပါ။' });
+    }
+    await withPlayerLock(player.id, async () => {
+      try {
+        const err = await applyNameChange(player.id, raw, [], []);
+        if (err) return sendError(res, err);
+      } catch (e) {
+        if (e && e.status && e.code) return sendError(res, e);
+        throw e;
+      }
+      return profileResponse(res, player.id);
+    });
+  }));
+
+  // Deduct coins + record purchase + equip + Account XP in one DB
+  // transaction. Caller holds withPlayerLock and has checked balance
+  // is only re-checked here against the fresh row.
+  async function purchaseCosmetic(playerId, opts) {
+    const atMs = nowMs();
+    let result = null;
+    await store.sqlTransaction(async (tx) => {
+      const prow = await tx.sqlGet(
+        'SELECT gold_coins FROM players WHERE id=?', [playerId]);
+      const balance = Math.max(0, Math.floor(Number(prow.gold_coins) || 0));
+      if (balance < opts.price) {
+        const e = new Error('insufficient coins');
+        e.profileError = { status: 403, code: 'INSUFFICIENT_COINS',
+          error: 'Gold Coin မလုံလောက်ပါ။ လိုအပ်သော ပမာဏမှာ ' +
+            opts.price.toLocaleString('en-US') + ' Gold Coins ဖြစ်သည်။',
+          extra: { goldCoins: balance, price: opts.price } };
+        throw e;
+      }
+      const balanceAfter = balance - opts.price;
+      await tx.sqlRun(
+        'UPDATE players SET gold_coins=?, coins=?, updated_at=? WHERE id=?',
+        [balanceAfter, balanceAfter, atMs, playerId]);
+      await tx.sqlRun(opts.insertSql, opts.insertParams(atMs));
+      await tx.sqlRun(opts.equipSql, [opts.equipId, atMs, playerId]);
+      await tx.sqlRun(
+        `INSERT INTO coin_transactions(player_id, type, amount,
+         balance_after, level, phone_tier, reason, client_result_id,
+         created_at) VALUES(?,?,?, ?,NULL,NULL,?,NULL,?)`,
+        [playerId, opts.txType, -opts.price, balanceAfter, opts.reason,
+          atMs]);
+      const acct = await grantAccountXpTx(tx, playerId, opts.price, atMs);
+      result = { balanceAfter, charged: opts.price, ...acct };
+    }).catch((e) => {
+      if (e && e.profileError) throw e.profileError;
+      throw e;
+    });
+    return result;
+  }
+
+  app.post('/api/profile/character', asyncHandler(async (req, res) => {
+    const player = await requirePlayer(req, res);
+    if (!player) return;
+    const body = bodyOf(req);
+    const characterId = String(body.characterId || body.id || '');
+    const catalogs = await mergedCatalogs();
+    const character = catalogs.characterById[characterId];
+    const characterPrice = character &&
+        Number.isInteger(character.price)
+      ? character.price : CHARACTER_PRICE;
+    if (!character) {
+      return res.status(400).json({ ok: false, code: 'UNKNOWN_CHARACTER',
+        error: 'ဇာတ်ကောင် မမှန်ပါ။' });
+    }
+    await withPlayerLock(player.id, async () => {
+      const atMs = nowMs();
+      const ownedRows = await ownedCharacterRows(player.id);
+      const owned = ownedRows.some((r) => r.character_id === characterId);
+      let extra = { charged: 0 };
+      try {
+        if (owned) {
+          await store.sqlRun(
+            `UPDATE players SET equipped_character=?, updated_at=?
+             WHERE id=?`, [characterId, atMs, player.id]);
+        } else if (!ownedRows.length) {
+          await store.sqlTransaction(async (tx) => {
+            await tx.sqlRun(
+              `INSERT INTO player_characters(player_id, character_id,
+               source, acquired_at) VALUES(?,?,'free',?)
+               ON CONFLICT DO NOTHING`, [player.id, characterId, atMs]);
+            await tx.sqlRun(
+              `UPDATE players SET equipped_character=?, updated_at=?
+               WHERE id=?`, [characterId, atMs, player.id]);
+          });
+          extra = { charged: 0, freeFirstCharacter: true };
+        } else {
+          extra = await purchaseCosmetic(player.id, {
+            price: characterPrice,
+            insertSql: `INSERT INTO player_characters(player_id,
+              character_id, source, acquired_at)
+              VALUES(?,?,'purchase',?) ON CONFLICT DO NOTHING`,
+            insertParams: (t) => [player.id, characterId, t],
+            equipSql: `UPDATE players SET equipped_character=?,
+              updated_at=? WHERE id=?`,
+            equipId: characterId,
+            txType: 'character_purchase',
+            reason: 'character_purchase:' + characterId,
+          });
+        }
+      } catch (e) {
+        if (e && e.status && e.code) return sendError(res, e);
+        throw e;
+      }
+      return profileResponse(res, player.id, extra);
+    });
+  }));
+
+  app.post('/api/profile/outfit', asyncHandler(async (req, res) => {
+    const player = await requirePlayer(req, res);
+    if (!player) return;
+    const body = bodyOf(req);
+    const outfitId = String(body.outfitId || body.id || '');
+    const catalogs = await mergedCatalogs();
+    const outfit = catalogs.outfitById[outfitId];
+    if (!outfit) {
+      return res.status(400).json({ ok: false, code: 'UNKNOWN_OUTFIT',
+        error: 'ဝတ်စုံ မမှန်ပါ။' });
+    }
+    await withPlayerLock(player.id, async () => {
+      const atMs = nowMs();
+      const owned = await store.sqlGet(
+        `SELECT outfit_id FROM player_outfits
+         WHERE player_id=? AND outfit_id=?`, [player.id, outfitId]);
+      let extra = { charged: 0 };
+      try {
+        if (owned) {
+          await store.sqlRun(
+            `UPDATE players SET equipped_outfit=?, updated_at=? WHERE id=?`,
+            [outfitId, atMs, player.id]);
+        } else if (outfit.price === 0) {
+          await store.sqlTransaction(async (tx) => {
+            await tx.sqlRun(
+              `INSERT INTO player_outfits(player_id, outfit_id, source,
+               acquired_at) VALUES(?,?,'free',?) ON CONFLICT DO NOTHING`,
+              [player.id, outfitId, atMs]);
+            await tx.sqlRun(
+              `UPDATE players SET equipped_outfit=?, updated_at=?
+               WHERE id=?`, [outfitId, atMs, player.id]);
+          });
+        } else {
+          extra = await purchaseCosmetic(player.id, {
+            price: outfit.price,
+            insertSql: `INSERT INTO player_outfits(player_id, outfit_id,
+              source, acquired_at) VALUES(?,?,'purchase',?)
+              ON CONFLICT DO NOTHING`,
+            insertParams: (t) => [player.id, outfitId, t],
+            equipSql: `UPDATE players SET equipped_outfit=?,
+              updated_at=? WHERE id=?`,
+            equipId: outfitId,
+            txType: 'outfit_purchase',
+            reason: 'outfit_purchase:' + outfitId,
+          });
+        }
+      } catch (e) {
+        if (e && e.status && e.code) return sendError(res, e);
+        throw e;
+      }
+      return profileResponse(res, player.id, extra);
+    });
+  }));
+
+  app.post('/api/profile/frame', asyncHandler(async (req, res) => {
+    const player = await requirePlayer(req, res);
+    if (!player) return;
+    const body = bodyOf(req);
+    const raw = body.avatarFrame !== undefined ? body.avatarFrame
+      : body.frameId;
+    await withPlayerLock(player.id, async () => {
+      if (raw === null || raw === '' || raw === undefined) {
+        await store.sqlRun(
+          'UPDATE players SET avatar_frame=NULL, updated_at=? WHERE id=?',
+          [nowMs(), player.id]);
+        return profileResponse(res, player.id);
+      }
+      const frameId = String(raw);
+      const catalogs = await mergedCatalogs();
+      const frame = catalogs.frames[frameId];
+      if (!frame) {
+        return res.status(400).json({ ok: false, code: 'UNKNOWN_FRAME',
+          error: 'Avatar frame မမှန်ပါ။' });
+      }
+      const ctx = await frameContext(player.id);
+      if (frameUnlocked(frame, ctx)) {
+        await store.sqlRun(
+          'UPDATE players SET avatar_frame=?, updated_at=? WHERE id=?',
+          [frameId, nowMs(), player.id]);
+        return profileResponse(res, player.id, { charged: 0 });
+      }
+      // Priced custom frame: buy:true deducts Gold Coins, records
+      // ownership and equips, all server-authoritatively.
+      const buyable = frame.price > 0 &&
+        (frameLevelMet(frame, ctx) ||
+         frame.unlockType === 'random_reward');
+      if (body.buy === true && buyable) {
+        try {
+          const extra = await purchaseCosmetic(player.id, {
+            price: frame.price,
+            insertSql: `INSERT INTO player_frames(player_id, frame_id,
+              source, acquired_at) VALUES(?,?,'purchase',?)
+              ON CONFLICT DO NOTHING`,
+            insertParams: (t) => [player.id, frameId, t],
+            equipSql: `UPDATE players SET avatar_frame=?,
+              updated_at=? WHERE id=?`,
+            equipId: frameId,
+            txType: 'frame_purchase',
+            reason: 'frame_purchase:' + frameId,
+          });
+          return profileResponse(res, player.id, extra);
+        } catch (e) {
+          if (e && e.status && e.code) return sendError(res, e);
+          throw e;
+        }
+      }
+      const err = await checkFrameEquip(player.id, frameId, catalogs);
+      if (err) return sendError(res, err);
+      await store.sqlRun(
+        'UPDATE players SET avatar_frame=?, updated_at=? WHERE id=?',
+        [frameId, nowMs(), player.id]);
+      return profileResponse(res, player.id);
+    });
+  }));
+
+  app.post('/api/profile/theme', asyncHandler(async (req, res) => {
+    const player = await requirePlayer(req, res);
+    if (!player) return;
+    const body = bodyOf(req);
+    const themeId = String(body.themeId || body.profileTheme || 'default');
+    await withPlayerLock(player.id, async () => {
+      const err = await checkThemeEquip(player.id, themeId);
+      if (err) return sendError(res, err);
+      await store.sqlRun(
+        'UPDATE players SET profile_theme=?, updated_at=? WHERE id=?',
+        [themeId, nowMs(), player.id]);
+      return profileResponse(res, player.id);
+    });
+  }));
+
+  app.post('/api/profile/preset-avatar', asyncHandler(async (req, res) => {
+    const player = await requirePlayer(req, res);
+    if (!player) return;
+    const body = bodyOf(req);
+    const raw = body.presetAvatar !== undefined ? body.presetAvatar
+      : body.presetAvatarId;
+    await withPlayerLock(player.id, async () => {
+      if (raw === null || raw === '') {
+        await store.sqlRun(
+          'UPDATE players SET preset_avatar=NULL, updated_at=? WHERE id=?',
+          [nowMs(), player.id]);
+        return profileResponse(res, player.id);
+      }
+      const presetId = String(raw || '');
+      if (!PRESET_AVATAR_IDS.has(presetId)) {
+        return res.status(400).json({ ok: false,
+          code: 'UNKNOWN_PRESET_AVATAR', error: 'Preset Avatar မမှန်ပါ။' });
+      }
+      await store.sqlRun(
+        `UPDATE players SET preset_avatar=?, profile_photo_mime=NULL,
+         profile_photo_data=NULL, profile_photo_updated_at=NULL,
+         updated_at=? WHERE id=?`, [presetId, nowMs(), player.id]);
+      return profileResponse(res, player.id);
+    });
+  }));
+
+  // Fallback claim for the one-time Account Level 50 random frame
+  // (normally granted automatically by the purchase that crosses 50).
+  app.post('/api/profile/account-level50-frame/claim',
+    asyncHandler(async (req, res) => {
+      const player = await requirePlayer(req, res);
+      if (!player) return;
+      await withPlayerLock(player.id, async () => {
+        const row = await profileRowById(player.id);
+        if (Number(row.account_level50_frame_claimed)) {
+          const frameId = row.account_level50_frame_id;
+          return profileResponse(res, player.id, {
+            alreadyClaimed: true,
+            accountLevelReward: frameId && FRAMES[frameId]
+              ? { frame: { ...FRAMES[frameId],
+                  unlockConditionMy:
+                    frameUnlockConditionMy(FRAMES[frameId]) } }
+              : null,
+          });
+        }
+        if (accountLevelForXp(row.account_xp) < 50) {
+          return res.status(403).json({ ok: false,
+            code: 'ACCOUNT_LEVEL50_NOT_REACHED',
+            error: 'အကောင့်အဆင့် 50 ရောက်မှ ကျပန်း Avatar Frame ' +
+              'ဆုကို ရယူနိုင်ပါသည်။',
+            accountLevel: accountLevelForXp(row.account_xp),
+            accountXp: Math.max(0, Math.floor(Number(row.account_xp) || 0)),
+            requiredAccountLevel: 50 });
+        }
+        const frame = await store.sqlTransaction((tx) =>
+          maybeGrantAccountLevel50FrameTx(tx, player.id, nowMs()));
+        return profileResponse(res, player.id, {
+          alreadyClaimed: false,
+          accountLevelReward: frame ? { frame } : null,
+        });
+      });
+    }));
 
   // ---- profile photo (authenticated blob, no public URL) ----
   app.post('/api/profile/photo', asyncHandler(async (req, res) => {
@@ -436,7 +1788,8 @@ function registerSocialRoutes(app, deps) {
     }
     await store.sqlRun(
       `UPDATE players SET profile_photo_mime=?, profile_photo_data=?,
-       profile_photo_updated_at=?, updated_at=? WHERE id=?`,
+       profile_photo_updated_at=?, preset_avatar=NULL, updated_at=?
+       WHERE id=?`,
       [mime, buf, nowMs(), nowMs(), player.id]);
     res.json({ ok: true, hasPhoto: true, mimeType: mime,
       photoUrl: '/api/profile/photo' });
@@ -1586,8 +2939,10 @@ function registerSocialRoutes(app, deps) {
           ? '/api/admin/players/' + playerId + '/photo' : null,
         avatarFrame: player.avatar_frame || null,
         profileTheme: player.profile_theme || 'default',
-        ownedFrames: await ownedFrames(playerId),
-        ownedThemes: await ownedThemes(playerId),
+        ownedFrames: await ownedFrames(playerId, null,
+          await mergedCatalogs()),
+        ownedThemes: await ownedThemes(playerId, undefined,
+          await mergedCatalogs()),
         privacy: { showOnline: !!Number(player.show_online),
           showLastSeen: !!Number(player.show_last_seen) },
         nameBlocked: !!Number(player.profile_name_blocked),
@@ -1710,7 +3065,8 @@ function registerSocialRoutes(app, deps) {
     }
     if (body.avatarFrame !== undefined) {
       const frameId = body.avatarFrame ? String(body.avatarFrame) : null;
-      if (frameId && !FRAMES[frameId]) {
+      const catalogs = await mergedCatalogs();
+      if (frameId && !catalogs.frames[frameId]) {
         return res.status(400).json({ ok: false, error: 'Frame မမှန်ပါ။' });
       }
       if (frameId) {
@@ -1724,7 +3080,8 @@ function registerSocialRoutes(app, deps) {
     }
     if (body.profileTheme !== undefined) {
       const themeId = String(body.profileTheme || 'default');
-      if (!THEMES[themeId]) {
+      const catalogs = await mergedCatalogs();
+      if (!catalogs.themes[themeId]) {
         return res.status(400).json({ ok: false, error: 'Theme မမှန်ပါ။' });
       }
       if (themeId !== 'default') {
@@ -1772,7 +3129,8 @@ function registerSocialRoutes(app, deps) {
     }
     if (body.frameId) {
       const frameId = String(body.frameId);
-      if (!FRAMES[frameId]) {
+      const catalogs = await mergedCatalogs();
+      if (!catalogs.frames[frameId]) {
         return res.status(400).json({ ok: false, error: 'Frame မမှန်ပါ။' });
       }
       if (action === 'grant') {
@@ -1792,7 +3150,8 @@ function registerSocialRoutes(app, deps) {
         { frameId });
     } else if (body.themeId) {
       const themeId = String(body.themeId);
-      if (!THEMES[themeId] || themeId === 'default') {
+      const catalogs = await mergedCatalogs();
+      if (!catalogs.themes[themeId] || themeId === 'default') {
         return res.status(400).json({ ok: false, error: 'Theme မမှန်ပါ။' });
       }
       if (action === 'grant') {
@@ -1814,9 +3173,10 @@ function registerSocialRoutes(app, deps) {
       return res.status(400).json({ ok: false,
         error: 'frameId သို့မဟုတ် themeId လိုအပ်ပါသည်။' });
     }
+    const catalogs2 = await mergedCatalogs();
     res.json({ ok: true, action,
-      ownedFrames: await ownedFrames(playerId),
-      ownedThemes: await ownedThemes(playerId) });
+      ownedFrames: await ownedFrames(playerId, null, catalogs2),
+      ownedThemes: await ownedThemes(playerId, undefined, catalogs2) });
   }));
 
   // Admin force-remove friendship / force block-unblock between players.
@@ -1902,7 +3262,268 @@ function registerSocialRoutes(app, deps) {
     res.json({ ok: true, inventory: inventory.map(publicInventoryRow) });
   }));
 
+  // ---- Admin remote content CRUD (custom_content) ----
+  // Every mutation is audit-logged. Built-in catalog ids are read-only:
+  // create/edit/delete/publish on a built-in id returns 409.
+  function publicCustomRow(row) {
+    return { kind: row.kind, id: row.id,
+      active: Number(row.active) === 1,
+      item: parseCustomItem(row),
+      createdAt: iso(row.created_at), updatedAt: iso(row.updated_at),
+      createdBy: row.created_by || null };
+  }
+  async function customRowById(id) {
+    try {
+      return await store.sqlGet(
+        'SELECT * FROM custom_content WHERE id=?', [id]);
+    } catch { return null; }
+  }
+  function builtinConflict(res, kind, id) {
+    return res.status(409).json({ ok: false, code: 'BUILTIN_READ_ONLY',
+      error: 'မူလပါဝင်ပြီးသား ' + kind + ' (' + id + ') ကို ' +
+        'ပြင်/ဖျက်၍ မရပါ။ အသစ်တစ်ခုသာ ဖန်တီးနိုင်ပါသည်။' });
+  }
+
+  app.get('/api/admin/content', asyncHandler(async (req, res) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const kind = req.query.kind ? String(req.query.kind) : null;
+    if (kind && !CUSTOM_KINDS.includes(kind)) {
+      return res.status(400).json({ ok: false,
+        error: 'kind မမှန်ပါ။', kinds: CUSTOM_KINDS });
+    }
+    const rows = await customContentRows(kind);
+    res.json({ ok: true, kinds: CUSTOM_KINDS,
+      items: rows.map(publicCustomRow),
+      content: rows.map(publicCustomRow) });
+  }));
+
+  // Preview: the merged catalog entry exactly as players see it
+  // (works for built-ins too; inactive custom items preview as they
+  // would appear once published, with active:false noted).
+  app.get('/api/admin/content/preview', asyncHandler(async (req, res) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const kind = String(req.query.kind || '');
+    const id = String(req.query.id || '');
+    if (!CUSTOM_KINDS.includes(kind) || !id) {
+      return res.status(400).json({ ok: false,
+        error: 'kind နှင့် id လိုအပ်ပါသည်။', kinds: CUSTOM_KINDS });
+    }
+    const catalogs = await mergedCatalogs();
+    let entry = null;
+    if (kind === 'frame') {
+      const f = catalogs.frames[id];
+      if (f) entry = { ...f, price: f.price || 0,
+        unlockConditionMy: frameUnlockConditionMy(f) };
+    } else if (kind === 'theme') entry = catalogs.themes[id] || null;
+    else if (kind === 'character') {
+      const c = catalogs.characterById[id];
+      if (c) entry = { ...c,
+        price: Number.isInteger(c.price) ? c.price : CHARACTER_PRICE };
+    } else if (kind === 'outfit') {
+      const o = catalogs.outfitById[id];
+      if (o) entry = { ...o, free: o.price === 0 };
+    } else if (kind === 'announcement') {
+      const a = catalogs.announcements.find((x) => x.id === id);
+      if (a) entry = publicCustomAnnouncement(a);
+    }
+    const row = await customRowById(id);
+    if (!entry && row && row.kind === kind) {
+      const item = parseCustomItem(row);
+      if (item) {
+        entry = kind === 'announcement'
+          ? publicCustomAnnouncement(item)
+          : { ...item, ...(kind === 'frame'
+              ? { price: item.price || 0,
+                  unlockConditionMy: frameUnlockConditionMy(item) }
+              : {}) };
+      }
+    }
+    if (!entry) {
+      return res.status(404).json({ ok: false,
+        error: 'အကြောင်းအရာ မတွေ့ပါ။' });
+    }
+    res.json({ ok: true, kind, id,
+      active: row ? Number(row.active) === 1 : true,
+      builtin: builtinIdExists(kind, id), item: entry, preview: entry });
+  }));
+
+  app.post('/api/admin/content', asyncHandler(async (req, res) => {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const body = bodyOf(req);
+    const kind = String(body.kind || '');
+    const rawItem = body.item && typeof body.item === 'object'
+      ? body.item : body;
+    const v = validateCustomContent(kind, rawItem);
+    if (v.error) {
+      return res.status(400).json({ ok: false, code: 'INVALID_CONTENT',
+        error: v.error });
+    }
+    const item = v.item;
+    if (builtinIdExists(kind, item.id)) {
+      return builtinConflict(res, kind, item.id);
+    }
+    const existing = await customRowById(item.id);
+    if (existing) {
+      return res.status(409).json({ ok: false, code: 'CONTENT_EXISTS',
+        error: 'id (' + item.id + ') ကို ' + existing.kind +
+          ' အဖြစ် သုံးထားပြီးဖြစ်သည်။ ပြင်ရန် PUT သုံးပါ။' });
+    }
+    // New content starts unpublished unless active:true is sent;
+    // publish with POST /api/admin/content/:kind/:id/publish.
+    const active = body.active !== undefined ? !!body.active
+      : (rawItem.active !== undefined ? !!rawItem.active : false);
+    const atMs = nowMs();
+    await store.sqlRun(
+      `INSERT INTO custom_content(id, kind, data_json, active,
+       created_at, updated_at, created_by) VALUES(?,?,?,?,?,?,?)`,
+      [item.id, kind, JSON.stringify(item), active ? 1 : 0,
+       atMs, atMs, admin.username || null]);
+    await audit(admin, 'content_create', 'custom_content',
+      kind + ':' + item.id, { kind, id: item.id, active, item });
+    const row = await customRowById(item.id);
+    res.status(201).json({ ok: true, ...publicCustomRow(row) });
+  }));
+
+  // Shared handlers for /:kind/:id and the /:id aliases the Web and
+  // Native admin clients use (kind is looked up by id for aliases).
+  async function resolveContentTarget(req, res, kindParam) {
+    const id = String(req.params.id || '');
+    if (kindParam) {
+      const kind = String(kindParam);
+      if (!CUSTOM_KINDS.includes(kind)) {
+        res.status(400).json({ ok: false, error: 'kind မမှန်ပါ။',
+          kinds: CUSTOM_KINDS });
+        return null;
+      }
+      if (builtinIdExists(kind, id)) {
+        builtinConflict(res, kind, id);
+        return null;
+      }
+      const existing = await customRowById(id);
+      if (!existing || existing.kind !== kind) {
+        res.status(404).json({ ok: false,
+          error: 'အကြောင်းအရာ မတွေ့ပါ။' });
+        return null;
+      }
+      return { kind, id, existing };
+    }
+    const existing = await customRowById(id);
+    if (existing) return { kind: existing.kind, id, existing };
+    const builtinKind = builtinKindOf(id);
+    if (builtinKind) {
+      builtinConflict(res, builtinKind, id);
+      return null;
+    }
+    res.status(404).json({ ok: false, error: 'အကြောင်းအရာ မတွေ့ပါ။' });
+    return null;
+  }
+
+  async function editCustomContent(req, res, kindParam) {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const target = await resolveContentTarget(req, res, kindParam);
+    if (!target) return;
+    const { kind, id, existing } = target;
+    const body = bodyOf(req);
+    const rawItem = body.item && typeof body.item === 'object'
+      ? body.item : body;
+    if (rawItem.id !== undefined && String(rawItem.id) !== id) {
+      return res.status(400).json({ ok: false,
+        error: 'id ကို ပြောင်း၍ မရပါ။' });
+    }
+    // Partial edits merge over the stored item, then re-validate whole.
+    const merged = { ...(parseCustomItem(existing) || {}), ...rawItem, id };
+    const v = validateCustomContent(kind, merged);
+    if (v.error) {
+      return res.status(400).json({ ok: false, code: 'INVALID_CONTENT',
+        error: v.error });
+    }
+    const active = body.active !== undefined ? !!body.active
+      : (rawItem.active !== undefined ? !!rawItem.active
+        : Number(existing.active) === 1);
+    await store.sqlRun(
+      `UPDATE custom_content SET data_json=?, active=?, updated_at=?
+       WHERE id=?`,
+      [JSON.stringify(v.item), active ? 1 : 0, nowMs(), id]);
+    await audit(admin, 'content_update', 'custom_content',
+      kind + ':' + id, { kind, id, active, item: v.item });
+    const row = await customRowById(id);
+    res.json({ ok: true, ...publicCustomRow(row) });
+  }
+  app.put('/api/admin/content/:kind/:id',
+    asyncHandler((req, res) => editCustomContent(req, res, req.params.kind)));
+  app.put('/api/admin/content/:id',
+    asyncHandler((req, res) => editCustomContent(req, res, null)));
+  app.post('/api/admin/content/:id',
+    asyncHandler((req, res) => editCustomContent(req, res, null)));
+
+  // Soft delete: deactivate only, so owned cosmetics are never orphaned
+  // and the item can be re-published later.
+  async function deleteCustomContent(req, res, kindParam) {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const target = await resolveContentTarget(req, res, kindParam);
+    if (!target) return;
+    const { kind, id } = target;
+    await store.sqlRun(
+      'UPDATE custom_content SET active=0, updated_at=? WHERE id=?',
+      [nowMs(), id]);
+    await audit(admin, 'content_delete', 'custom_content',
+      kind + ':' + id, { kind, id, softDelete: true });
+    const row = await customRowById(id);
+    res.json({ ok: true, deleted: true, deactivated: true,
+      ...publicCustomRow(row) });
+  }
+  app.delete('/api/admin/content/:kind/:id',
+    asyncHandler((req, res) =>
+      deleteCustomContent(req, res, req.params.kind)));
+  app.delete('/api/admin/content/:id',
+    asyncHandler((req, res) => deleteCustomContent(req, res, null)));
+  app.post('/api/admin/content/:kind/:id/delete',
+    asyncHandler((req, res) =>
+      deleteCustomContent(req, res, req.params.kind)));
+  app.post('/api/admin/content/:id/delete',
+    asyncHandler((req, res) => deleteCustomContent(req, res, null)));
+
+  async function publishCustomContent(req, res, kindParam, forceActive) {
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
+    const target = await resolveContentTarget(req, res, kindParam);
+    if (!target) return;
+    const { kind, id } = target;
+    const body = bodyOf(req);
+    const active = forceActive !== undefined ? forceActive
+      : body.active !== undefined ? !!body.active : true;
+    await store.sqlRun(
+      'UPDATE custom_content SET active=?, updated_at=? WHERE id=?',
+      [active ? 1 : 0, nowMs(), id]);
+    await audit(admin, active ? 'content_publish' : 'content_unpublish',
+      'custom_content', kind + ':' + id, { kind, id, active });
+    const row = await customRowById(id);
+    res.json({ ok: true, ...publicCustomRow(row) });
+  }
+  app.post('/api/admin/content/:kind/:id/publish',
+    asyncHandler((req, res) =>
+      publishCustomContent(req, res, req.params.kind, undefined)));
+  app.post('/api/admin/content/:kind/:id/unpublish',
+    asyncHandler((req, res) =>
+      publishCustomContent(req, res, req.params.kind, false)));
+  app.post('/api/admin/content/:id/publish',
+    asyncHandler((req, res) => publishCustomContent(req, res, null, true)));
+  app.post('/api/admin/content/:id/unpublish',
+    asyncHandler((req, res) => publishCustomContent(req, res, null, false)));
+
 }
 
-module.exports = { registerSocialRoutes, FRAMES, THEMES,
+module.exports = { registerSocialRoutes, FRAMES, THEMES, CHARACTERS,
+  OUTFITS, PRESET_AVATARS, NAME_CHANGE_CARD_SKU, NAME_CHANGE_CARD_PRICE,
+  CHARACTER_PRICE, ACCOUNT_XP_COINS_PER_XP, ACCOUNT_LEVEL50_XP,
+  accountXpForLevel, accountLevelForXp, accountProgress,
+  frameUnlockConditionMy, maybeGrantAccountLevel50FrameTx,
+  CUSTOM_KINDS, validateCustomContent, builtinIdExists, builtinKindOf,
+  EFFECT_ALIASES, UNLOCK_TYPE_ALIASES, OUTFIT_TIER_ALIASES,
+  grantAccountXpTx,
   DEFAULT_MILESTONE_CONFIG, MILESTONE_LEVELS, REPORT_CATEGORIES };
