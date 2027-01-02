@@ -6475,13 +6475,13 @@ app.get('/api/certificate/verify/:code', verifyRateLimit, asyncHandler(async (re
 // in the config table (key 'app_version', JSON) so future updates need
 // no code change; defaults below apply until the owner overrides them.
 const APP_VERSION_DEFAULTS = {
-  versionCode: 17,
-  versionName: '2.9-native',
+  versionCode: 18,
+  versionName: '3.0-native',
   apkUrl: 'https://drive.google.com/uc?id=1u3mReZVsBOIF5t1Aqoe6GL2mUxWv9OxG&export=download',
-  notesMy: 'Profile အသစ် — ဓာတ်ပုံ၊ ဇာတ်ကောင် ၁၀ ဦး၊ ဝတ်စုံ ၁၂၀၊ ' +
-    'Avatar Frame ၈၀၊ Account Level',
+  notesMy: 'Realistic Touch Gameplay — ကိရိယာဆွဲ၍ ဖုန်းပေါ်တင်ပြင်ပါ၊ ' +
+    'Profile Panel X ခလုတ်၊ Free Repair ကစားမည်ခလုတ်',
   mandatory: false,
-  minSupportedVersionCode: 16,
+  minSupportedVersionCode: 17,
 };
 // ---- In-app update management (app_updates) ----
 // Admin creates a draft, publishes it, and GET /api/app-version then
