@@ -1484,6 +1484,7 @@ var MODELS_BY_ERA = [
 ];
 var MODELS = MODELS_BY_ERA[4];
 function modelFor(idx){
+  if(idx===95||idx===99) return "iPhone Duo Foldable"; // levels 96 & 100
   var era = MODELS_BY_ERA[chapterOf(idx)] || MODELS_BY_ERA[4];
   return era[idx % era.length];
 }
@@ -3606,7 +3607,7 @@ window.Scene3D = (function(){
     var numM=low.match(/(\d{1,2})/), num=numM?parseInt(numM[1],10):0;
     var old=/iphone [45]\b|galaxy s2\b|galaxy young|ascend|mi 1\b|find 5|vivo x1|redmi 1s|galaxy s4|mi 3|p6\b/.test(low);
     var gaming=/\bgt\b|gt \d|k\d+ gaming|iqoo|rog|redmagic|pova/.test(low);
-    var fold=/fold|mix flip|zero flip|phantom v fold|find n|open/.test(low)&&!/flip/.test(low);
+    var fold=/fold|duo|mix flip|zero flip|phantom v fold|find n|open/.test(low)&&!/flip/.test(low);
     var flip=/flip/.test(low);
     var ultra=/ultra|pro max|note 18 pro max/.test(low);
     var pro=/pro|ultra|max|plus/.test(low);
