@@ -304,7 +304,7 @@ async function req(method, p, body, token) {
 
     // ---------- app updates ----------
     let av = (await req('GET', '/api/app-version')).data;
-    assert(av.versionCode === 17 && av.source === 'config',
+    assert(av.versionCode === 18 && av.source === 'config',
       'app-version config defaults before any update');
     const badUpdate = await req('POST', '/api/admin/app-updates',
       { versionCode: 18, versionName: '3.0',
@@ -319,7 +319,7 @@ async function req(method, p, body, token) {
       draft.data.update.rolloutPercent === 100,
       'app update created as draft');
     av = (await req('GET', '/api/app-version')).data;
-    assert(av.versionCode === 17, 'draft update not in app-version');
+    assert(av.versionCode === 18, 'draft update not in app-version');
     const draftId = draft.data.update.id;
     const editedUpdate = await req('PUT',
       '/api/admin/app-updates/' + draftId,
@@ -335,7 +335,7 @@ async function req(method, p, body, token) {
       av.notesMy === 'ပြင်ထားသော မှတ်ချက်' &&
       av.apkUrl === 'https://example.com/fixmaster-18.apk' &&
       av.mandatory === false && av.updateAvailable === true &&
-      av.minSupportedVersionCode === 16,
+      av.minSupportedVersionCode === 17,
       'published update served by app-version');
 
     const rollout = await req('POST', '/api/admin/app-updates', {
@@ -384,7 +384,7 @@ async function req(method, p, body, token) {
     await req('POST', '/api/admin/app-updates/' + draftId + '/rollback',
       {}, admin);
     av = (await req('GET', '/api/app-version')).data;
-    assert(av.versionCode === 17 && av.source === 'config',
+    assert(av.versionCode === 18 && av.source === 'config',
       'rollback with no previous returns to config defaults');
     const updatesList = await req('GET', '/api/admin/app-updates',
       null, admin);
