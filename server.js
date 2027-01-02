@@ -143,7 +143,8 @@ const SHOP_QUALITY_PROFILES = {
   // parts master uses the master profile price-wise via PARTS_MASTER below
 };
 const PARTS_MASTER_PROFILE = { mult: 4.5, sellRate: 0.60, precision: 95, successBonus: 12, damageRiskReduction: 15, timeReduction: 0, durabilityMax: 200, reqOffset: 25, stock: 10 };
-const SHOP_CATALOG_VERSION = '2';
+// v3: adds Sugon / YCS branded bench equipment (professional/master only).
+const SHOP_CATALOG_VERSION = '3';
 
 // [name, category, baseBuyPrice, requiredLevel, description]
 const SHOP_BASE_ITEMS = [
@@ -216,16 +217,39 @@ const SHOP_BASE_ITEMS = [
   ['UV Glue', 'consumables', 100, 15, 'UV-cure adhesive for glass and frame work.'],
 ];
 
+// Branded bench equipment (Sugon / YCS — real repair-shop brands NayZin
+// asked for). Professional and Master tiers only: no basic/standard copies.
+// Same tuple shape as SHOP_BASE_ITEMS plus a 6th element listing the
+// qualities to seed. Brand name stays in the item name.
+const SHOP_BRANDED_ITEMS = [
+  // Sugon
+  ['Sugon 8610DX Pro Hot Air Rework Station', 'soldering_rework', 2800, 25, 'Sugon 8610DX Pro hot-air rework station with digital temperature/airflow display for IC and connector rework.', ['professional', 'master']],
+  ['Sugon T21/T26 Soldering Station', 'soldering_rework', 2400, 22, 'Sugon T21/T26 precision soldering station, fast heat-up and stable tip temperature for board-level work.', ['professional', 'master']],
+  ['Sugon 3005D DC Power Supply', 'diagnostics', 1600, 18, 'Sugon 3005D bench DC power supply (30V/5A) with voltage/current display for boot-current diagnosis.', ['professional', 'master']],
+  ['Sugon Microscope', 'soldering_rework', 2000, 20, 'Sugon trinocular microscope for micro-soldering and board inspection.', ['professional', 'master']],
+  ['Sugon Preheater', 'opening_heat', 1400, 18, 'Sugon preheating platform for even board warming before rework.', ['professional', 'master']],
+  ['Sugon Fume Extractor', 'soldering_rework', 900, 12, 'Sugon solder fume extractor with carbon filter for a safe bench.', ['professional', 'master']],
+  // YCS
+  ['YCS 305D DC Power Supply', 'diagnostics', 1500, 18, 'YCS 305D bench DC power supply (30V/5A) with digital display for short-circuit and boot diagnosis.', ['professional', 'master']],
+  ['YCS Soldering Iron', 'soldering_rework', 1200, 15, 'YCS temperature-controlled soldering iron for precision board work.', ['professional', 'master']],
+  ['YCS Hot Air Station', 'soldering_rework', 2000, 20, 'YCS hot-air rework station with digital temperature display.', ['professional', 'master']],
+  ['YCS Multimeter', 'diagnostics', 700, 10, 'YCS digital multimeter for voltage, continuity and diode-mode checks.', ['professional', 'master']],
+  ['YCS Microscope Camera', 'diagnostics', 1600, 20, 'YCS microscope camera for magnified board inspection on screen.', ['professional', 'master']],
+  ['YCS Heating Platform', 'opening_heat', 1300, 18, 'YCS heating platform for screen separation and board pre-heating.', ['professional', 'master']],
+  ['YCS BGA Reballing Kit', 'soldering_rework', 1100, 25, 'YCS BGA reballing kit: stencils, solder balls, paste and platform.', ['professional', 'master']],
+];
+
 function shopSlug(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
 const SHOP_SEED_ITEMS = [];
-for (const [name, category, basePrice, reqLevel, description] of SHOP_BASE_ITEMS) {
+for (const [name, category, basePrice, reqLevel, description, onlyQualities]
+    of [...SHOP_BASE_ITEMS, ...SHOP_BRANDED_ITEMS]) {
   const isPart = category === 'spare_parts';
-  const qualities = isPart
+  const qualities = onlyQualities || (isPart
     ? ['copy', 'oem', 'genuine', 'master']
-    : ['basic', 'standard', 'professional', 'master'];
+    : ['basic', 'standard', 'professional', 'master']);
   for (const quality of qualities) {
     const prof = (isPart && quality === 'master')
       ? PARTS_MASTER_PROFILE : SHOP_QUALITY_PROFILES[quality];
@@ -474,7 +498,10 @@ const PHONE_MODEL_SEED = [
   ['iPhone', 'iPhone Air', 2025, 'flagship', 'released'],
   ['iPhone', 'iPhone 18 Pro', 2026, 'flagship', 'rumoured'],
   ['iPhone', 'iPhone 18 Pro Max', 2026, 'flagship', 'rumoured'],
-  ['iPhone', 'iPhone Duo Foldable', 2026, 'foldable_premium', 'rumoured'],
+  ['iPhone', 'iPhone Duo Foldable', 2026, 'foldable_premium', 'rumoured',
+    ['screen', 'battery', 'charging_port', 'folding_display', 'hinge',
+     'flex_cable_wear', 'face_id_or_touch_id', 'battery_health_pairing',
+     'true_tone_calibration']],
   ['Xiaomi', 'Xiaomi 15 Ultra', 2025, 'flagship', 'released'],
   ['Xiaomi', 'Xiaomi 17', 2025, 'flagship', 'regional'],
   ['Xiaomi', 'Xiaomi 17 Pro Max', 2025, 'flagship', 'regional'],
@@ -532,12 +559,16 @@ function phoneSlug(brand, model) {
 }
 function defaultRepairTraits(brand, tier) {
   const base = ['screen', 'battery', 'charging_port'];
+  if (tier === 'foldable_premium') {
+    const fold = [...base, 'folding_display', 'hinge', 'flex_cable_wear'];
+    return brand === 'iPhone'
+      ? [...fold, 'face_id_or_touch_id', 'battery_health_pairing',
+         'true_tone_calibration']
+      : fold;
+  }
   if (brand === 'iPhone') {
     return [...base, 'face_id_or_touch_id', 'battery_health_pairing',
       'true_tone_calibration'];
-  }
-  if (tier === 'foldable_premium') {
-    return [...base, 'folding_display', 'hinge', 'flex_cable_wear'];
   }
   if (brand === 'Samsung') return [...base, 'amoled_display', 'water_resistance_seal'];
   return base;
@@ -3605,7 +3636,18 @@ async function seedPhoneModels(storeRef) {
   const now = nowMs();
   for (const [brand, model, year, tier, availability, traits] of PHONE_MODEL_SEED) {
     const slug = phoneSlug(brand, model);
-    if (await storeRef.phoneModelBySlug(slug)) continue; // preserve admin edits
+    const existingModel = await storeRef.phoneModelBySlug(slug);
+    if (existingModel) {
+      if (traits) {
+        let cur = [];
+        try { cur = JSON.parse(existingModel.repair_traits || '[]'); } catch { cur = []; }
+        if (!traits.every((t) => cur.includes(t))) {
+          await storeRef.updatePhoneModel(existingModel.id,
+            { repair_traits: JSON.stringify(traits) }, now);
+        }
+      }
+      continue; // preserve admin edits
+    }
     await storeRef.createPhoneModel({
       slug, brand, model, releaseYear: year, era: phoneEraOf(year),
       valueTier: tier, rewardOverride: null, compensationOverride: null,
